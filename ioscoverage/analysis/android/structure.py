@@ -8,14 +8,14 @@ POLICY = 'android-method-graph/3'
 
 
 def methods(text):
-    """Decode complete operands from text or a streamed immutable evidence file.
+    """Decode complete operands from text or legacy/versioned immutable evidence.
 
     Host evidence can exceed one GiB. File callers must not materialize both a
     complete Unicode string and splitlines list before decoding the same graph.
     """
     if isinstance(text, Path):
-        with text.open(encoding='utf-8') as rows:
-            return methods(rows)
+        from .structure_storage import rows
+        return methods(rows(text))
     result = {}
     for row in (text.splitlines() if isinstance(text, str) else text):
         fields = row.rstrip('\n').split('\t')

@@ -1,0 +1,100 @@
+# Android method-structure storage
+
+Android publishes `android-method-structure-gzip/1` for new analyses. This is an
+internal result representation, not a Build/Run upload or browser API change.
+The helper still emits its original UTF-8 TSV. Classification and current-history
+calculation finish against that TSV before the analyzer compresses it in its
+private staging directory. Original exec, APK/bundle, source/class/chain indexes,
+source snapshots, raw instruction rows and independent completions are retained.
+iOS retained baselines and cumulative-line schema 2 are unchanged.
+
+## Identity and reading
+
+Each new independent or formal result contains these fixed sibling paths:
+
+```text
+engine/method-structure.tsv.gz
+engine/method-structure.tsv.storage.json
+```
+
+The storage JSON has exactly `schema_version: 1`,
+`format: "android-method-structure-gzip/1"`, `logical_size`, and
+`logical_sha256`. Logical identity hashes the original TSV bytes, including line
+endings. `complete.json.outputs` continues to record **physical file** size/SHA
+for the gzip and JSON separately. Logical size/SHA never substitutes for those
+physical descriptors or for a completion SHA. Historical resolutions bind the
+new completion and input identities, preserving their Cycle/Build/source owners.
+
+The existing engine source inventory and an explicit `inputs.structure_storage`
+field version publication. Existing input sets and results are never rewritten.
+`structure.methods(Path)` reads legacy TSV when it is the sole representation;
+otherwise it requires the gzip and valid descriptor. Mixed representations,
+symlinks, unknown formats, missing files, invalid UTF-8, gzip truncation/CRC
+failure, logical size mismatch and logical SHA mismatch reject the graph.
+The parser must exhaust the stream before returning a graph. Consumers first
+validate their usual completion and all physical outputs. There is no fallback
+to an unchecked second object when the selected representation is broken.
+
+The descriptor is limited to 4 KiB, logical evidence to 8 GiB, and one TSV row
+to 16 MiB. The writer enforces the same limits before publication; exceeding a
+limit fails analysis and retains the previous success and accepted inputs rather
+than publishing reduced evidence. Legacy TSV capacity is unchanged. Decompression
+checks the declared total while reading bounded rows, including gzip EOF/CRC.
+
+## Durability and concurrency
+
+Compression uses gzip level 1 with an empty filename and fixed timestamp. A
+one-MiB input buffer and row-length accounting avoid a whole-file bytes/string
+copy. The writer uses exclusive output creation, closes the gzip trailer, fsyncs
+the physical file, writes and fsyncs the descriptor, and only then unlinks the
+private staged TSV. The existing publisher fsyncs every output and all staged
+directories, writes completion, atomically renames the complete result, and
+fsyncs destination ancestry. Nothing is published while compression is partial.
+
+An encode, fsync, descriptor or publish failure retains unpublished failure
+evidence through the existing `.failed` path and leaves accepted inputs and old
+success unchanged. Retry creates new staging. An interruption after Cycle
+publication but before orchestration uses existing verified-Cycle recovery.
+Readers see only immutable published directories. The existing single worker and
+runtime lease own publication; all codec state is invocation-local. No shared
+references, reference counting, cross-Build lookup or new cleanup lifetime exists.
+Android Cycles remain ineligible for LLVM cleanup.
+
+## Costs and rollout
+
+This reduces future generations only. It does not reclaim old generations or
+backups. Disk budgeting must include the original helper TSV and its compressed
+replacement simultaneously during final staging. Java analysis and decoded
+historical graph memory are unchanged; graph reading adds decompression and a
+logical hash pass while reducing physical I/O and completion hashing.
+
+Before any separately authorized runtime rollout:
+
+1. Validate this source with the installed helper and retained class/exec in a new
+   private runtime. Check full line states/counters, proofs, source details, MR
+   consumers, interrupted publication and per-generation resource budgets.
+2. Record deployed source/helper identities and the current successful pointers.
+   With writers stopped, take an operator-controlled consistent database,
+   configuration, registry, accepted-input and analysis snapshot. A live SQLite
+   file copy is not a consistent snapshot. Do not overwrite newly received inputs.
+3. Deploy the new server reader/writer together. No database migration, helper
+   rebuild, SDK package, raw-input deletion or existing-result conversion is
+   required. New analyses publish new immutable identities through normal work.
+4. Verify a newly published generation and both legacy/new historical reads.
+   Leave existing generations and originals intact. Apply no cleanup or migration
+   as part of this format rollout.
+
+For rollback, stop writers and retain all post-snapshot input and new results.
+Prefer a compatibility rollback build: remove the analyzer's `compress` call and
+`inputs.structure_storage` assignment while keeping `structure.methods(Path)`
+and its dual-format storage reader. Its changed engine identity publishes fresh
+legacy results and can still read both formats. This is a reviewed source rollback,
+not an existing runtime configuration switch. A pre-format server can read the
+unchanged report JSON and physical completion files, but cannot directly decode
+compressed historical graphs. Its original analyzer identities select or
+regenerate legacy independent results from the retained raw inputs. Validate
+that path, current report reads and installed source identities in isolation
+before choosing an old-server rollback; budget the extra disk and analysis cost.
+An operator may instead restore the complete stopped-writer snapshot and isolate
+post-snapshot inputs for controlled replay. Never edit a completion, rewrite an
+old published result or decompress in place to imitate an old identity.

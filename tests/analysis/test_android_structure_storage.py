@@ -1,0 +1,337 @@
+"""Lossless method structures retain proofs and fail closed at storage boundaries."""
+
+import base64
+import errno
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import uuid
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from ioscoverage.analysis.android import structure_storage as storage
+from ioscoverage.analysis.android.publication import publish, write, encoded, identity, file_identity
+from ioscoverage.analysis.android.structure import methods
+from ioscoverage.storage.reports import CoverageReportStore, CoverageReportError
+
+
+class AndroidStructureStorageTests(unittest.TestCase):
+    def setUp(self):
+        """Use private staged outputs; never modify a completed or accepted input."""
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.staging = self.root/'staging'
+        self.staging.mkdir()
+        self.path = self.staging/'method-structure.tsv'
+        method = base64.b64encode('sample()I'.encode()).decode()
+        self.text = (f'M\tOwner\t{method}\t9\t\nI\tOwner\t{method}\t0\t1\tAAAAAw==\t0\n'
+                     f'R\tOwner\t{method}\t0\t1\nD\tOwner\t{method}\t0\t0\n'
+                     f'E\tOwner\t{method}\t0\t0\tnormal\nG\tOwner\t{method}\tbudget\n')
+        self.path.write_text(self.text)
+
+    def test_exact_graph_and_logical_bytes_with_physical_completion(self):
+        """All operands, flow fields and original bytes survive the real publisher."""
+        expected = methods(self.path)
+        storage.compress(self.path)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(methods(self.path), expected)
+        packed = self.path.with_suffix('.tsv.gz')
+        descriptor = self.path.with_suffix('.tsv.storage.json')
+        self.assertEqual(gzip.decompress(packed.read_bytes()), self.text.encode())
+        self.assertEqual(json.loads(descriptor.read_bytes())['logical_sha256'],
+                         hashlib.sha256(self.text.encode()).hexdigest())
+        destination = self.root/'completed'
+        publish(self.staging, destination, 'cycle_input_set_sha256', 'a'*64)
+        store = CoverageReportStore(self.root, None)
+        completion = store._validate_result_directory(destination, 'complete.json', 'cycle_input_set_sha256', 'a'*64)
+        self.assertEqual(completion['outputs']['method-structure.tsv.gz'],
+                         dict(size=len(packed_bytes := (destination/packed.name).read_bytes()),
+                              sha256=hashlib.sha256(packed_bytes).hexdigest()))
+        for filename in (packed.name, descriptor.name):
+            target = destination/filename
+            before = target.read_bytes()
+            target.write_bytes(before + b'changed')
+            with self.assertRaises(CoverageReportError):
+                store._validate_result_directory(destination, 'complete.json', 'cycle_input_set_sha256', 'a'*64)
+            target.write_bytes(before)
+
+    def test_corruption_truncation_and_missing_objects_never_return_a_graph(self):
+        """Logical SHA, declared bounds and gzip trailer are independent gates."""
+        storage.compress(self.path)
+        packed = self.path.with_suffix('.tsv.gz')
+        descriptor = self.path.with_suffix('.tsv.storage.json')
+        original, metadata = packed.read_bytes(), descriptor.read_bytes()
+        for payload in (original[:-8], original[:-1], original[:12] + bytes([original[12] ^ 255]) + original[13:]):
+            packed.write_bytes(payload)
+            with self.assertRaises((ValueError, OSError, EOFError)):
+                methods(self.path)
+        packed.write_bytes(original)
+        for changes in (dict(logical_size=1), dict(logical_size=len(self.text)+1),
+                        dict(logical_sha256='0'*64), dict(schema_version=2),
+                        dict(schema_version=True), dict(logical_size=True), dict(format='future')):
+            document = {**json.loads(metadata), **changes}
+            descriptor.write_text(json.dumps(document))
+            with self.assertRaises(ValueError):
+                methods(self.path)
+        descriptor.write_bytes(metadata)
+        for target in (packed, descriptor):
+            before = target.read_bytes()
+            target.unlink()
+            with self.assertRaises(ValueError):
+                methods(self.path)
+            target.write_bytes(before)
+
+    def test_legacy_ambiguity_symlinks_and_capacity_bounds(self):
+        """Legacy input still reads; mixed formats and escaping links fail closed."""
+        self.assertEqual(methods(self.path), methods(self.text))
+        storage.compress(self.path)
+        self.path.write_text(self.text)
+        with self.assertRaises(ValueError):
+            methods(self.path)
+        self.path.unlink()
+        self.path.symlink_to(self.root/'missing')
+        with self.assertRaises(ValueError):
+            methods(self.path)
+        self.path.unlink()
+        with patch.object(storage, 'MAX_LOGICAL_BYTES', 1):
+            with self.assertRaises(ValueError):
+                methods(self.path)
+        with patch.object(storage, 'MAX_ROW_BYTES', 8):
+            with self.assertRaises(ValueError):
+                methods(self.path)
+
+    def test_failures_leave_original_and_previous_success_intact(self):
+        """Disk-full or interrupted encoding cannot publish or remove old evidence."""
+        old = self.root/'old-success'
+        old.write_bytes(b'previous completion')
+        for boundary in ('gzip.GzipFile.write', 'os.fsync', 'write'):
+            with self.subTest(boundary=boundary):
+                for extra in self.staging.glob('*.gz'):
+                    extra.unlink()
+                for extra in self.staging.glob('*.json'):
+                    extra.unlink()
+                with patch('ioscoverage.analysis.android.structure_storage.' + boundary,
+                           side_effect=OSError(errno.ENOSPC, 'injected')):
+                    with self.assertRaises(OSError):
+                        storage.compress(self.path)
+                self.assertEqual(self.path.read_text(), self.text)
+                self.assertEqual(old.read_bytes(), b'previous completion')
+                self.assertFalse((self.staging/'complete.json').exists())
+
+    def test_published_compressed_independent_is_consumed_by_formal_history(self):
+        """Real historical reads preserve raw counters, completion SHA and owner gates."""
+        from ioscoverage.analysis.android.history import inherit, publish_snapshots
+        from ioscoverage.analysis.android.lines import normalize
+
+        source = b'class Owner { static int sample() { return 0; } }\n'
+        source_sha = hashlib.sha256(source).hexdigest()
+
+        def bundle(root='main', class_module=':app', source_module=':app'):
+            """Bind identical source bytes with independently varied ownership fields."""
+            return {'source':source,
+                'source-index.json':encoded(dict(roots=[dict(source_root_id=root,kind='main')],
+                    files=[dict(source_root_id=root,path='Owner.java',module_id=source_module,
+                                archive_path='source',sha256=source_sha)])),
+                'class-index.json':encoded(dict(classes=[dict(name='Owner',source_status='bound',
+                    source_root_id=root,source_path='Owner.java',module_id=class_module,
+                    class_id='1',sha256='d'*64)]))}
+
+        method = base64.b64encode(b'sample()I').decode()
+        structure = (f'M\tOwner\t{method}\t9\t\n'
+                     f'I\tOwner\t{method}\t0\t1\tAAAAAw==\t0\n'
+                     f'I\tOwner\t{method}\t1\t1\tAAAArA==\t1\n'
+                     f'R\tOwner\t{method}\t0\t1\nR\tOwner\t{method}\t1\t1\n'
+                     f'D\tOwner\t{method}\t1\t0\nE\tOwner\t{method}\t0\t1\tnormal\n')
+        metadata = 'Owner\tT3duZXIuamF2YQ==\t\n'
+        header = 'class\tsource\tmethod\tline\tcovered\tmissed\n'
+        old_bundle = bundle()
+        old_raw = normalize(old_bundle,header+'Owner\tOwner.java\tsample()I\t1\t2\t0\n',metadata,())
+        cycle, build_id = str(uuid.uuid4()), str(uuid.uuid4())
+        inputs = dict(cycle_id=cycle,build_id=build_id,independent=True,structure_storage=storage.FORMAT)
+        input_sha = identity(inputs)
+        staging = self.root/'historical-staging'
+        engine = staging/'engine'
+        engine.mkdir(parents=True)
+        (engine/'method-structure.tsv').write_text(structure)
+        (engine/'class-metadata.tsv').write_text(metadata)
+        for name in ('source-index.json','class-index.json'):
+            write(staging/name,json.loads(old_bundle[name]))
+        write(staging/'inputs.json',inputs)
+        write(staging/'line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',
+                                               lines=old_raw,instrumentation_exclusions=[]))
+        publish_snapshots(staging,old_bundle)
+        storage.compress(engine/'method-structure.tsv')
+        directory = self.root/'analysis/android-build'/cycle/build_id/input_sha
+        publish(staging,directory,'cycle_input_set_sha256',input_sha)
+        CoverageReportStore(self.root/'analysis',None)._validate_result_directory(
+            directory,'complete.json','cycle_input_set_sha256',input_sha)
+        completion = file_identity(directory/'complete.json')
+        historical = [dict(directory=directory,build_id=build_id,git_sha='b'*40,
+                           input_sha=input_sha,completion_sha=completion['sha256'])]
+        self.assertFalse((directory/'engine/method-structure.tsv').exists())
+        self.assertTrue((directory/'engine/method-structure.tsv.gz').is_file())
+        self.path.write_text(structure)
+
+        for owner, expected in (({},'covered'), ({'root':'other'},'uncovered'),
+                                ({'class_module':':other'},'uncovered'),
+                                ({'source_module':':other'},'uncovered')):
+            with self.subTest(owner=owner):
+                current_bundle = bundle(**owner)
+                raw = normalize(current_bundle,header+'Owner\tOwner.java\tsample()I\t1\t1\t1\n',metadata,())
+                before = encoded(raw)
+                formal, = inherit(current_bundle,raw,self.path,historical,metadata)
+                self.assertEqual(formal['state'],expected)
+                self.assertEqual(encoded(raw),before)
+                self.assertEqual(raw[0]['state'],'uncovered')
+                self.assertEqual((formal['covered'],formal['missed']),(1,1))
+                self.assertEqual({k:formal[k] for k in raw[0] if k!='state'},
+                                 {k:v for k,v in raw[0].items() if k!='state'})
+                resolution = formal['history_resolutions'][0]['resolution']
+                if expected == 'covered':
+                    proof, = formal['historical_evidence']
+                    self.assertEqual(resolution,proof)
+                    self.assertEqual(proof['proof'],'unchanged_method')
+                    self.assertEqual(proof['build_id'],build_id)
+                    self.assertEqual(proof['git_sha'],'b'*40)
+                    self.assertEqual(proof['input_set_sha256'],input_sha)
+                    self.assertEqual(proof['completion_sha256'],completion['sha256'])
+                    self.assertEqual(len(proof['completion_sha256']),64)
+                    self.assertNotEqual(proof['completion_sha256'],input_sha)
+                    self.assertEqual((proof['source_root_id'],proof['path'],proof['historical_line']),
+                                     ('main','Owner.java',1))
+                else:
+                    self.assertNotIn('historical_evidence',formal)
+                    self.assertEqual(resolution['reason'],'no_applicable_compiler_proof')
+        self.assertEqual(file_identity(directory/'complete.json'),completion)
+
+    def test_codec_chunk_boundaries_preserve_unicode_and_exact_row_limits(self):
+        """Chunk splits, CRLF and a final unterminated row preserve exact logical bytes."""
+        for index, ending in enumerate(('\n','\r\n','')):
+            with self.subTest(ending=ending):
+                directory = self.root/str(index)
+                directory.mkdir()
+                path = directory/'method-structure.tsv'
+                text = self.text.replace('Owner','拥有者')
+                raw = text.replace('\n',ending).encode() if ending else text.rstrip('\n').encode()
+                path.write_bytes(raw)
+                expected = methods(path)
+                row_limit = max(len(row) for row in raw.splitlines(keepends=True))
+                with patch.object(storage,'CHUNK_BYTES',7), \
+                     patch.object(storage,'MAX_ROW_BYTES',row_limit-1):
+                    with self.assertRaises(ValueError):
+                        storage.compress(path)
+                self.assertEqual(path.read_bytes(),raw)
+                path.with_suffix('.tsv.gz').unlink()
+                with patch.object(storage,'CHUNK_BYTES',7), \
+                     patch.object(storage,'MAX_ROW_BYTES',row_limit), \
+                     patch.object(storage,'MAX_LOGICAL_BYTES',len(raw)):
+                    storage.compress(path)
+                    self.assertEqual(methods(path),expected)
+                self.assertEqual(gzip.decompress(path.with_suffix('.tsv.gz').read_bytes()),raw)
+                descriptor = json.loads(path.with_suffix('.tsv.storage.json').read_bytes())
+                self.assertEqual(descriptor['logical_size'],len(raw))
+                self.assertEqual(descriptor['logical_sha256'],hashlib.sha256(raw).hexdigest())
+
+    def test_invalid_utf8_and_oversized_descriptor_are_rejected(self):
+        """An intact gzip cannot bypass UTF-8 decoding or the descriptor read bound."""
+        self.path.write_bytes(self.text.encode()+b'\xff\n')
+        storage.compress(self.path)
+        with self.assertRaises(UnicodeDecodeError):
+            methods(self.path)
+        descriptor = self.path.with_suffix('.tsv.storage.json')
+        descriptor.write_bytes(descriptor.read_bytes()+b' '*4096)
+        with self.assertRaises(ValueError):
+            methods(self.path)
+
+    def test_analyzer_versions_publishes_and_recovers_without_rerunning_helper(self):
+        """Exercise production publication; substitute only archive/tool/diff boundaries."""
+        from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
+        from ioscoverage.analysis.command_runner import EvidenceCommandRunner
+        from ioscoverage.analysis.single_build.analyzer import AnalysisConfiguration
+        from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError
+        cycle, build_id, run_id = (str(uuid.uuid4()) for _ in range(3))
+        data = self.root/'data'
+        build_dir = data/'cycles'/cycle/'builds'/build_id
+        artifacts = build_dir/'artifacts'
+        artifacts.mkdir(parents=True)
+        manifest = dict(schema_version=2, platform='android', coverage_engine='jacoco',
+                        build_id=build_id, cycle_id=cycle, git_sha='b'*40, target_sha_at_build='c'*40,
+                        merge_base_sha='c'*40, variant='debug', application_id='fixture', jacoco_version='0.8.16')
+        (artifacts/'bundle.zip').write_bytes(b'archive boundary fixture')
+        manifest['artifacts'] = dict(analysis_bundle=dict(filename='bundle.zip', **file_identity(artifacts/'bundle.zip')))
+        write(build_dir/'manifest.json', manifest)
+        metadata = {k:manifest[k] for k in ('schema_version','platform','build_id','cycle_id','variant','application_id','jacoco_version')}
+        run_dir = data/'cycles'/cycle/'runs'/run_id
+        run_dir.mkdir(parents=True)
+        write(run_dir/'metadata.json', metadata)
+        (run_dir/'payload.exec').write_bytes(b'accepted immutable exec boundary')
+        payload = file_identity(run_dir/'payload.exec')
+        build = dict(id=build_id, artifact_state='ready', git_sha=manifest['git_sha'], created_at='2026-01-01',
+                     platform='android', coverage_engine='jacoco', manifest_json=encoded(manifest).decode(), manifest_sha256=identity(manifest))
+        run = dict(id=run_id, cycle_id=cycle, build_id=build_id, state='uploaded', analyzable=True,
+                   error_message=None, metadata_json=encoded(metadata).decode(), metadata_sha256=identity(metadata),
+                   payload_sha256=payload['sha256'], payload_size=payload['size'])
+        source = b'class Owner { int sample() { return 0; } }\n'
+        bundle = {'source':source, 'class':b'class boundary fixture',
+            'source-index.json':encoded(dict(roots=[dict(source_root_id='main',kind='main')], files=[dict(
+                source_root_id='main',path='Owner.java',module_id=':app',archive_path='source',sha256=hashlib.sha256(source).hexdigest())])),
+            'class-index.json':encoded(dict(classes=[dict(name='Owner',archive_path='class',source_status='bound',
+                source_root_id='main',source_path='Owner.java',module_id=':app',class_id='1',sha256='d'*64)])),
+            'build-chain.json':encoded(dict(instrumentation_exclusions={}))}
+        config = AnalysisConfiguration(self.root/'instance/db', data, self.root/'analysis/single-build')
+        analyzer = AndroidCycleAnalyzer(config)
+        snapshot = dict(cycle=dict(id=cycle,head_sha=manifest['git_sha'],project='fixture'), builds=[build],runs=[run])
+        def helper(runner, label, arguments, **kwargs):
+            """Emit a small valid graph and counter stream without compiling a fixture."""
+            engine = Path(arguments[7])
+            engine.mkdir()
+            (engine/'method-structure.tsv').write_text(self.text)
+            (engine/'class-metadata.tsv').write_text('Owner\tT3duZXIuamF2YQ==\t\n')
+            (engine/'method-lines.tsv').write_text('class\tsource\tmethod\tline\tcovered\tmissed\nOwner\tOwner.java\tsample()I\t1\t1\t0\n')
+            return SimpleNamespace(returncode=0)
+        sidecar = dict(schema_version=1,policy='android-source-classification/2',files=[])
+        with patch('ioscoverage.analysis.android.analyzer.toolchain.load', return_value=(Path('/fixture/java'),Path('/fixture/helper'),{})), \
+             patch('ioscoverage.analysis.android.analyzer.validate_bundle'), \
+             patch('ioscoverage.analysis.android.analyzer.read_archive',return_value=bundle), \
+             patch.object(config.__class__, 'project_repository',return_value=None), \
+             patch('ioscoverage.analysis.android.analyzer.classify',return_value=sidecar), \
+             patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
+             patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
+            independent = analyzer._analyze(snapshot,independent=True)
+            self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
+            self.assertEqual(methods(independent.output_directory/'engine/method-structure.tsv'), methods(self.text))
+            self.assertTrue(analyzer._analyze(snapshot,independent=True).idempotent_replay)
+            with patch.object(analyzer,'_finish',side_effect=OSError('post Cycle publication interruption')):
+                with self.assertRaises(CycleAnalysisOrchestrationError):
+                    analyzer._analyze(snapshot)
+            helper_count = invoked.call_count
+            result = analyzer._analyze(snapshot)
+            self.assertEqual(invoked.call_count, helper_count)
+            self.assertTrue(analyzer._analyze(snapshot).idempotent_replay)
+            CoverageReportStore(self.root/'analysis',None)._validate_result_directory(
+                result.output_directory,'complete.json','orchestration_input_sha256',result.orchestration_input_sha256)
+            self.assertEqual((run_dir/'payload.exec').read_bytes(), b'accepted immutable exec boundary')
+            old_completion = file_identity(independent.output_directory/'complete.json')
+            old_formal = file_identity(result.output_directory/'complete.json')
+            late_id = str(uuid.uuid4())
+            late_dir = data/'cycles'/cycle/'runs'/late_id
+            late_dir.mkdir()
+            late_metadata = dict(metadata,run_id=late_id)
+            write(late_dir/'metadata.json',late_metadata)
+            (late_dir/'payload.exec').write_bytes((run_dir/'payload.exec').read_bytes())
+            later = dict(snapshot,runs=[run,dict(run,id=late_id,
+                metadata_json=encoded(late_metadata).decode(),metadata_sha256=identity(late_metadata))])
+            absent = dict(later,cycle=dict(snapshot['cycle'],head_sha='e'*40))
+            with self.assertRaises(CycleAnalysisOrchestrationError) as failed:
+                analyzer.analyze(absent)
+            self.assertEqual(failed.exception.code, 'current_build_not_found')
+            self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
+            updated = analyzer.analyze(later)
+            self.assertNotEqual(updated.orchestration_input_sha256,result.orchestration_input_sha256)
+            self.assertEqual(file_identity(independent.output_directory/'complete.json'),old_completion)
+            self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
+            self.assertEqual(len(list((self.root/'analysis/android-build'/cycle/build_id).glob('*/complete.json'))),2)

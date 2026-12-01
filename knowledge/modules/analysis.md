@@ -107,6 +107,17 @@ Historical method-structure decoding streams immutable evidence files rather tha
 materializing full text and split-line copies. The decoder also accepts text for
 small fixtures; both paths preserve identical operand/graph validation and proof
 semantics. Decoded graphs remain owned by one analysis invocation.
+New Android results use `android-method-structure-gzip/1`: after classification
+and history calculation, only the private staged helper TSV is streamed into
+`engine/method-structure.tsv.gz` plus `.tsv.storage.json`. Completion descriptors
+bind physical output bytes; the storage descriptor binds the exact logical TSV
+SHA/size. `structure_storage.py` owns deterministic gzip, logical validation and
+legacy TSV reads; `structure.methods(Path)` exhausts that stream before returning
+a graph. The format participates explicitly in inputs and through the existing
+engine source inventory, producing fresh immutable identities. SourceFile/SMAP,
+class/probe/root/module, operands, graphs and all counters remain unchanged.
+There is no shared object store or Android input compaction. See
+`docs/android_structure_storage.md` for bounds, interruption and rollback.
 Each `SourceCorrespondence` also owns its lazy source mappings and cached digest.
 The first lookup of a new source pair invalidates the digest; repeated line proofs
 reuse the same immutable mapping snapshot hash. No cache is shared across workers

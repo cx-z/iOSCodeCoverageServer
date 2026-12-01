@@ -41,6 +41,13 @@ is authorized by an LLVM retained baseline. Capacity planning must include
 successive immutable results and independent evidence; see the platform Android
 P4 acceptance record for measured host costs and outstanding gates.
 
+New Android analyses compress only the completed method-structure representation
+inside private staging before publication. They retain the same logical proof
+bytes under versioned gzip and a completion-bound logical SHA/size descriptor;
+legacy TSV results remain readable. No existing result is rewritten, no accepted
+input is removed, and the conservative Android retention rule above is unchanged.
+Details and rollback: [Android structure storage](android_structure_storage.md).
+
 The cleanup planner protects:
 
 - SQLite, ProjectRegistry, credentials, logs, and deployment configuration;

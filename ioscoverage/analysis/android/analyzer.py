@@ -15,6 +15,7 @@ from . import toolchain
 from .lines import normalize
 from .build_sources import publish_sources
 from .source_classification import classify,verified_lines
+from .structure_storage import compress,FORMAT
 from .publication import encoded,identity,file_identity,write,publish,reference
 from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
 from ioscoverage.analysis.mapping.file_classification import is_non_instrumented_file
@@ -60,6 +61,7 @@ class AndroidCycleAnalyzer:
         return self._analyze(snapshot,historical=history)
 
     def _analyze(self,snapshot,historical=(),independent=False):
+        """Derive one immutable result, encoding structures only after proof calculation."""
         from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError,CycleAnalysisOrchestrationResult
         cycle = snapshot["cycle"]
         try:
@@ -107,6 +109,7 @@ class AndroidCycleAnalyzer:
                           git_sha=manifest["git_sha"],target_sha_at_build=manifest["target_sha_at_build"],merge_base_sha=manifest["merge_base_sha"],runs=run_inputs)
             from .structure import POLICY
             inputs['history_policy'] = POLICY
+            inputs['structure_storage'] = FORMAT
             inputs['independent'] = independent
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             result_sha = identity(inputs)
@@ -174,6 +177,7 @@ class AndroidCycleAnalyzer:
             summary['build_source_files'] = publish_sources(staging,bundle,formal_evidence,exclusions)
             write(staging / "summary.json",summary)
             write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
+            compress(staging/'engine/method-structure.tsv')
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
             if independent:
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,summary,False)

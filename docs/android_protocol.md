@@ -278,9 +278,15 @@ acknowledgement without changing Run identity or scheduling generation.
 
 ## P3 history evidence and display
 
-New results retain `engine/method-structure.tsv`: method descriptors/access,
+The helper emits `engine/method-structure.tsv`: method descriptors/access,
 typed symbolic operands, executable target coordinates, exception ranges, stack
 boundaries, reaching-value dependencies, reachable nodes and labeled CFG edges.
+New server results retain these exact logical bytes as versioned
+`engine/method-structure.tsv.gz` plus a completion-bound logical SHA/size
+descriptor; legacy TSV remains readable. Physical completion identities remain
+distinct from logical evidence identities. This internal representation changes
+new immutable input identities without changing upload/helper/browser contracts,
+proof fields or retention. See [structure storage](android_structure_storage.md).
 `android-method-graph/3` participates in new result inputs; older policy results
 remain immutable/readable. Each Build retains exact source snapshots and raw
 same-Build instruction evidence under its own completion. Formal resolutions
