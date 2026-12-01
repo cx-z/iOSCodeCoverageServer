@@ -12,3 +12,5 @@
 No unregistered host/repository/command, GitLab write, storage transaction, HTTP response, or analysis policy. Only the dedicated synchronizer may fetch/write private refs; `GitRepository` and every analysis caller remain read-only.
 
 Callers supply already bounded identities. Outputs are validated immutable metadata or stable integration errors. Tests live in `tests/integrations/`, `tests/server/test_api_contracts.py`, and analyzer tests.
+
+Android registration uses GitRepository.source_bytes for exact fixed blob bytes (including CRLF) and gitlink_commit for one literal fixed-tree child commit. It never reads mutable child worktrees or fetches client-selected repositories. Existing text source consumers retain their interface.

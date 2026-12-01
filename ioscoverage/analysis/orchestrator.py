@@ -31,7 +31,7 @@ from ioscoverage.storage.build_evidence import BuildEvidenceStore
 
 
 ORCHESTRATION_SCHEMA_VERSION = 1
-ORCHESTRATOR_VERSION = "cycle-latest/8"
+ORCHESTRATOR_VERSION = "cycle-latest/10"
 
 
 class CycleAnalysisOrchestrationError(Exception):
@@ -91,6 +91,15 @@ class CycleAnalysisOrchestrator:
         stage = "snapshot"
         try:
             snapshot = self._load_snapshot(cycle_id)
+            if self.configuration.project_registry is not None:
+                definition = self.configuration.project_registry.require(snapshot["cycle"]["project"])
+                if (definition.platform, definition.coverage_engine) == ("android", "jacoco"):
+                    from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
+                    return AndroidCycleAnalyzer(self.configuration).analyze(snapshot)
+                if (definition.platform, definition.coverage_engine) != ("ios", "llvm"):
+                    raise CycleAnalysisOrchestrationError("engine_dispatch", "unsupported_coverage_engine", "Unsupported project engine")
+            if any(build.get("platform", "ios") != "ios" or build.get("coverage_engine", "llvm") != "llvm" for build in snapshot["builds"]):
+                raise CycleAnalysisOrchestrationError("engine_dispatch", "unsupported_coverage_engine", "Build engine is unsupported by LLVM analysis")
             if self.snapshot_observer is not None:
                 self.snapshot_observer(snapshot)
 

@@ -21,7 +21,7 @@ The server receives immutable iOS Build artifacts and user-triggered raw/indexed
 ```text
 platform Session -> MR URL -> GitLab read-only MR lookup -> shared Cycle + submitter relation
 packaging Mac -> Build manifest + Mach-O/dSYM -> storage
-iPhone user upload -> Run metadata + profraw -> storage -> scheduler
+iPhone user upload -> gzip multipart (Run metadata + raw/indexed profile) -> storage -> scheduler
 scheduler -> process-isolated Cycle orchestrator
   -> per-Build LLVM export
   -> current fixed Git diff
@@ -59,7 +59,9 @@ See [architecture](architecture.md) for allowed dependencies and [invariants](in
 | Task | Read next |
 | --- | --- |
 | Service startup, HTTP route, auth, multipart, error or logging | `modules/server.md`, then the relevant workflow |
+| Accounts, Sessions, packaging scope or user-Cycle visibility | `modules/server.md`, `modules/storage.md`, `workflows/cycle_creation.md`; exact matrix in `docs/api.md` |
 | Browser list/report/probe page | `modules/web.md`, `workflows/coverage_report.md` |
+| Indexed Run provenance, gzip transport or strict receipt echoes | `workflows/run_upload.md`, `modules/storage.md`, `modules/server.md` |
 | Cycle/Build/Run persistence, SQLite or file integrity | `modules/storage.md`, relevant workflow |
 | LLVM, diff, cumulative mapping or orchestration | `modules/analysis.md`, `workflows/automatic_analysis.md` |
 | Git, GitLab or Xcode validation | `modules/integrations.md` and the calling workflow |
@@ -68,3 +70,7 @@ See [architecture](architecture.md) for allowed dependencies and [invariants](in
 | Runtime growth, retained evidence, or cleanup | `modules/storage.md`, `modules/analysis.md`, `workflows/runtime_cleanup.md` |
 | Public repository safety or release-candidate scan | `modules/tools.md`, `invariants.md` |
 | Unsure where a symptom belongs | `code_map.md` |
+
+## Android P1/P2 entry
+
+Mixed registry schema 2 and immutable Android Build/Run receipt are implemented. P2 adds the production build exporter, independent runtime AAR and installed same-Build JaCoCo analyzer. Route platform/DB/registration/upload questions to storage/server workflows; formal analysis to modules/analysis.md; exact contracts to docs/android_protocol.md. Missing/invalid helper installations remain explicitly unavailable. Stage acceptance is recorded in the platform tasks development status; P1 alone does not deliver SDK/reporting, and P3 history now uses independent Build completions, compiler slices and the shared MR projector; final P4 acceptance remains separate.

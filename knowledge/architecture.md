@@ -76,7 +76,7 @@ The following live only below the explicit runtime root and must never be derive
 - `analysis/`: immutable analysis results and failure evidence;
 - `logs/`: append-only structured service log.
 
-`config/server.json` only selects the root; `RuntimePaths` remains the only mutable path authority. Repository selection is `Cycle.project -> ProjectRegistry -> ProjectDefinition -> GitRepository`; diagnostic CLIs accept runtime root and immutable identities, never a repository path.
+`config/server.json` selects the root and optional `anonymous_read` flag (schema 1, default false); `RuntimePaths` remains the only mutable path authority. Repository selection is `Cycle.project -> ProjectRegistry -> ProjectDefinition -> GitRepository`; diagnostic CLIs accept runtime root and immutable identities, never a repository path.
 
 Real project identities, repository paths, credentials, uploads, databases, logs, and analysis output belong exclusively to the external runtime root. Public source, examples, tests, and knowledge documents use fictional identities. The anchored ignore policy protects accidental root-local runtime copies without hiding `ioscoverage/analysis/` source.
 

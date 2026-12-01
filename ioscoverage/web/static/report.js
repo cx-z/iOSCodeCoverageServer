@@ -115,22 +115,25 @@
         document.getElementById('updated-at').textContent = '尚无构建报告';
         return;
       }
+      const android = build.coverage_engine === 'jacoco';
+      document.querySelector('h1').textContent = android ? 'Android 变更行覆盖报告' : 'iOS 变更行覆盖报告';
+      document.title = android ? 'Android Coverage Report' : 'iOS Coverage Report';
       const percent = build.summary.changed_line_coverage_percent;
       // One diff has one displayed ratio, including while an older report awaits reanalysis.
       const sameDiff = report.mr && build.build_diff && ['base_sha', 'start_sha', 'head_sha']
         .every(field => report.mr.diff[field] === build.build_diff[field]);
-      const coverage = sameDiff ? '' : ` · 可测量覆盖率 ${percent == null ? '—' : `${percent.toFixed(2)}%`}`;
-      document.getElementById('build-report-meta').textContent = `正式构建报告：Generation ${build.generation} · Build ${build.current_build_id}${build.build_diff ? ` · 提交 ${build.build_diff.head_sha.slice(0, 8)}` : ''}${coverage}`;
+      const coverage = sameDiff && build.coverage_engine !== 'jacoco' ? '' : ` · 可测量覆盖率 ${percent == null ? '—' : `${percent.toFixed(2)}%`}`;
+      document.getElementById('build-report-meta').textContent = `${build.coverage_engine === 'jacoco' ? `Android / JaCoCo · ${build.variant || '未知 variant'} · 全部可测指令命中才绿；partial 保红。历史来源为独立证据。 ` : ''}正式构建报告：Generation ${build.generation} · Build ${build.current_build_id}${build.build_diff ? ` · 提交 ${build.build_diff.head_sha.slice(0, 8)}` : ''}${coverage}`;
       document.getElementById('updated-at').textContent = build.updated_at ? `构建报告时间 ${new Date(build.updated_at).toLocaleString()}` : '—';
     }
     function renderFiles() {
       const onlyUncovered = document.getElementById('only-uncovered').checked;
-      const files = report.projection.files.filter(file => !onlyUncovered || file.uncovered > 0);
+      const files = [...report.projection.files, ...(report.report?.build_source_files || [])].filter(file => !onlyUncovered || file.uncovered > 0);
       const list = document.getElementById('file-list'); list.replaceChildren();
       for (const file of files) {
         const button = document.createElement('button'); button.className = `file${file.file_id === selectedFileId ? ' active' : ''}`;
-        const path = document.createElement('div'); path.className = 'path'; path.textContent = file.repo_relative_path;
-        const counts = document.createElement('div'); counts.className = 'counts'; counts.textContent = `✓ ${file.covered}  ✕ ${file.uncovered}  不可测 ${file.not_measurable}  ? ${file.unknown}`;
+        const path = document.createElement('div'); path.className = 'path'; path.textContent = file.kind === 'build_source' ? `完整 Build 源码（非 MR） · ${file.source_root_id} · ${file.repo_relative_path}` : file.repo_relative_path;
+        const counts = document.createElement('div'); counts.className = 'counts'; counts.textContent = `✓ ${file.covered}  ✕ ${file.uncovered}  不可测 ${file.not_measurable || 0}  ? ${file.unknown}`;
         button.append(path, counts); button.addEventListener('click', () => loadFile(file.file_id)); list.append(button);
       }
       if (!files.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = '没有符合筛选条件的文件'; list.append(empty); }
@@ -140,13 +143,15 @@
       const snapshot = report;
       const request = ++detailRequest;
       try {
-        const path = snapshot.presentation_id
+        const buildSource = (snapshot.report?.build_source_files || []).some(file => file.file_id === fileId);
+        const path = snapshot.presentation_id && !buildSource
           ? `/api/v1/cycles/${cycleId}/mr-presentation?${new URLSearchParams({page_version:snapshot.page_version, presentation_id:snapshot.presentation_id, file_id:fileId})}`
           : `/api/v1/cycles/${cycleId}/report/files/${fileId}`;
         const next = await api(path);
         if (request !== detailRequest || next.file.file_id !== fileId) return;
-        if (snapshot.presentation_id && (next.presentation_id !== snapshot.presentation_id ||
+        if (!buildSource && snapshot.presentation_id && (next.presentation_id !== snapshot.presentation_id ||
             next.page_version !== snapshot.page_version || next.cycle_id !== cycleId)) return;
+        if (buildSource && next.generation !== snapshot.report.generation) { await refresh(); return; }
         selectedFile = next; selectedFileId = fileId; renderFiles(); renderDetail();
       } catch (error) {
         if (request !== detailRequest) return;
@@ -170,7 +175,9 @@
         const row = document.createElement('div'); row.className = 'line-row';
         const number = document.createElement('div'); number.className = 'line-number'; number.textContent = line.new_line_number;
         const state = document.createElement('span'); state.className = `badge badge-${line.state}`; state.textContent = stateLabel(line.state);
-        const source = document.createElement('span'); source.className = 'badge source-badge'; source.textContent = sourceLabel(line.coverage_source, line.state);
+        const source = document.createElement('span'); source.className = 'badge source-badge'; source.textContent = sourceLabel(line.coverage_source || (line.instruction_evidence?.historical_evidence ? 'historical_inheritance' : line.state === 'covered' ? 'current_build' : 'none'), line.state);
+        if (line.evidence) source.title = `来源 Build ${line.evidence.build_id} · ${line.evidence.git_sha || ''}`;
+        if (line.instruction_evidence?.historical_evidence) source.title = line.instruction_evidence.historical_evidence.map(item => `Build ${item.build_id} · ${item.git_sha} · ${item.proof}`).join('\n');
         const code = document.createElement('div'); code.className = 'source'; code.textContent = line.source_text || '';
         row.append(number, state, source, code); detail.append(row);
       }

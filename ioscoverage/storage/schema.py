@@ -19,7 +19,7 @@ from ioscoverage.integrations.git_repository import GitRepositoryError
 from ioscoverage.storage.common import *
 
 
-DATABASE_USER_VERSION = 4
+DATABASE_USER_VERSION = 5
 
 
 class SchemaMixin:
@@ -32,6 +32,8 @@ class SchemaMixin:
                 raise CoverageStoreError(
                     "unsupported_database_schema", "coverage database is newer than this server"
                 )
+            if current_version == 5:
+                return
             connection.executescript(
                 """
                 BEGIN IMMEDIATE;
@@ -186,3 +188,6 @@ class SchemaMixin:
                 COMMIT;
                 """
             )
+
+            from ioscoverage.storage.schema_v5 import migrate_v5
+            migrate_v5(connection)

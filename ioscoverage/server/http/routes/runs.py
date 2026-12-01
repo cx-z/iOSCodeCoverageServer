@@ -82,13 +82,14 @@ class RunRoutesMixin:
             and run["error_message"] in (None, "")
         ):
             self._request_analysis_safely(
-                str(run["cycle_id"]), "run_uploaded", str(run["id"])
+                str(run["cycle_id"]), "run_uploaded", str(run["id"]),
+                persisted=run["metadata"].get("schema_version") == 2
             )
         self._send_json(
             status,
             {
-                **({"profile_format": "indexed", "metadata_sha256": run["metadata_sha256"]}
-                   if profile_format(run["metadata"]) == "indexed" else {}),
+                **({"profile_format": profile_format(run["metadata"]), "metadata_sha256": run["metadata_sha256"]}
+                   if profile_format(run["metadata"]) in ("indexed", "jacoco_exec") else {}),
                 "status": "accepted",
                 "run_id": run["id"],
                 "cycle_id": run["cycle_id"],

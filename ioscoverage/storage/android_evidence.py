@@ -1,0 +1,86 @@
+"""Read-only discovery of independently completed Android Build evidence."""
+
+import json
+import re
+import hashlib
+
+
+def main_source_bindings(index):
+    """Keep main-tree path ownership unique for independent and formal readers."""
+    roots = {r['source_root_id'] for r in index['roots'] if r['kind'] == 'main'}
+    bindings = {}
+    for source in index['files']:
+        if source['source_root_id'] not in roots:
+            continue
+        path = source['path']
+        if path in bindings:
+            raise ValueError('ambiguous Android main source binding')
+        bindings[path] = dict(source_root_id=source['source_root_id'],module_id=source['module_id'])
+    return bindings
+
+
+def file_identity(path):
+    """Hash a regular immutable output without following a symlink."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('unsafe Android evidence file')
+    digest = hashlib.sha256()
+    with path.open('rb') as source:
+        for block in iter(lambda:source.read(1024*1024),b''):
+            digest.update(block)
+    return dict(size=path.stat().st_size,sha256=digest.hexdigest())
+
+
+def references(root,cycle_id):
+    """Issue content-bound references; incomplete directories never authorize evidence."""
+    directory = root/'android-build'/cycle_id
+    result = []
+    if not directory.exists():
+        return result
+    if directory.is_symlink():
+        raise ValueError('unsafe Android evidence root')
+    for build in sorted(directory.iterdir()):
+        if build.is_symlink() or not build.is_dir():
+            raise ValueError('unsafe Android Build evidence')
+        for completed in sorted(build.iterdir()):
+            if not re.fullmatch('[0-9a-f]{64}',completed.name) or completed.is_symlink():
+                raise ValueError('unsafe Android evidence identity')
+            if (completed/'complete.json').is_file():
+                result.append(dict(build_id=build.name,input_set_sha256=completed.name,
+                                   completion=file_identity(completed/'complete.json')))
+    return result
+
+
+def load(store,cycle_id,reference):
+    """Verify every output and source binding before exposing full same-Build hits."""
+    build_id = store._normalize_uuid(reference['build_id'])
+    sha = reference['input_set_sha256']
+    if not store._is_sha256(sha):
+        raise ValueError('invalid Android evidence identity')
+    directory = store.analysis_root/'android-build'/cycle_id/build_id/sha
+    if file_identity(directory/'complete.json') != reference['completion']:
+        raise ValueError('Android completion changed')
+    store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
+    inputs = json.loads((directory/'inputs.json').read_bytes())
+    if inputs['cycle_id'] != cycle_id or inputs['build_id'] != build_id or not inputs['independent']:
+        raise ValueError('Android evidence ownership differs')
+    index = json.loads((directory/'source-index.json').read_bytes())
+    roots = {r['source_root_id'] for r in index['roots'] if r['kind'] == 'main'}
+    lines = json.loads((directory/'line-evidence.json').read_bytes())['lines']
+    main = {}
+    for line in lines:
+        if line['source_root_id'] not in roots:
+            continue
+        key = line['path'],line['line']
+        if key in main:
+            raise ValueError('ambiguous Android main source')
+        main[key] = line
+    bindings = main_source_bindings(index)
+    compiled = {}
+    if (directory/'source-classification.json').exists():
+        from ioscoverage.analysis.android.source_classification import verified_lines
+        for (root,path,number),reason in verified_lines(json.loads((directory/'source-classification.json').read_bytes()),index,allow_legacy=True).items():
+            if root in roots:
+                compiled[path,number] = reason
+    return dict(build_id=build_id,input_set_sha256=sha,inputs=inputs,
+        payload=dict(coverage_engine='jacoco',lines=main,source_bindings=bindings,compiled_exclusions=compiled),export_sha256=file_identity(directory/'line-evidence.json')['sha256'],
+        updated_at=json.loads((directory/'summary.json').read_bytes())['completed_at'])

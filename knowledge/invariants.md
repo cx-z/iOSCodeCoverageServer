@@ -41,11 +41,20 @@ These rules are ordinary-task stop conditions. A change that needs to violate on
 - Shutdown may cancel cleanup while it waits for analysis or the mutation guard, but cannot interrupt quarantine validation/deletion after that guard is acquired.
 - Production background analysis is isolated in a dedicated process group. Scheduler idle, failure persistence, and cleanup eligibility require proof that this entire group is absent. A termination failure keeps both the durable generation and scheduler owner running, blocks replacement analysis and cleanup, and prevents `server.lock` release. The worker and its controlled Git/LLVM/Xcode descendants inherit the same runtime-lock lease, so an unexpected parent-service exit cannot permit a new server or offline cleanup while analysis remains alive. Coordinated SIGTERM shutdown terminates the group and joins the scheduler within a bounded grace period.
 - Operator, packaging, restricted Run upload, and GitLab credentials remain pairwise separate; Web users authenticate with independent HttpOnly Sessions.
-- Packaging credentials can only read/update a known Cycle and register/review Builds. They cannot list/create Cycles, manage users, retry analysis, or clean runtime data.
-- Restricted Run credentials can only submit probes and Runs. GitLab credentials are only for registry-matched HTTPS MR GETs.
+- Packaging write credentials can only update a known Cycle and register Builds; known Cycle/Build review and fixed read-only reports remain permitted. They cannot list/create Cycles, manage users, retry analysis, or clean runtime data.
+- Restricted Run credentials can only write probes and Runs; fixed read-only report endpoints also accept authenticated machine credentials, including packaging/run_upload, by explicit product decision. GitLab credentials are only for registry-matched HTTPS MR GETs.
 - All runtime files derive from one explicit RuntimePaths root; requests cannot override paths, repositories, GitLab addresses, or Bundle allowlists.
 - Tokens, Authorization headers, multipart bodies, and secrets never enter logs, responses, HTML, SQLite, analysis evidence, or documentation.
 - Callers cannot supply arbitrary repository, command, Git ref, artifact, report, or output paths.
 - Public source and examples contain only fictional project identities. Real ProjectRegistry data, credentials, SQLite files, profiles, logs, and analysis output remain untracked deployment data.
 - A publication candidate must pass `scripts/check_public_repository.py`, which scans tracked and non-ignored untracked files without printing matched secret bytes.
 - Destructive cleanup is dependency-driven, confined to `RuntimePaths.root`, rejects symlinks, and requires continuous ownership of the shared runtime lock from before snapshot/planning through publication/deletion. Final traversal uses no-follow descriptors rooted at one opened runtime directory. Every candidate is atomically isolated into an invocation-private quarantine, then the exact file identity or complete directory-tree identity is revalidated before removal; a prior path or inode check never directly authorizes a later name-based unlink. Latest success is validated by exact result kind, layout, semantic identity, and output bytes. Incorporated Runs must still match SQLite; ambiguous, changed, or unproven data is retained.
+
+## Android receipt boundary
+
+- Registry schema 1 means ios/llvm; schema 2 permits only ios/llvm and android/jacoco. Historical project platforms are pinned in SQLite v5 and cannot be repurposed.
+- Android schema 2 Build/Run identities use no Mach-O placeholders. Pending promotion requires platform, app, variant and runtime agreement.
+- Android and unknown engines cannot enter LLVM analysis or input compaction. A missing/invalid Android helper installation yields explicit analysis-not-available failure. A valid installation dispatches to the separate same-Build JaCoCo analyzer, never stub success.
+- Schema v5 rollback requires a consistent stopped-writer DB/registry/file snapshot; old service code must not read v5.
+
+Android new analyzable input and its generation request commit atomically in one SQLite transaction. Post-rename orphan recovery accepts only exact byte/path identity, re-fsyncs input and never overwrites a conflicting orphan. Intrinsic AGP exclusions are server-owned and explicitly indexed; they are not user-selected module exclusions.

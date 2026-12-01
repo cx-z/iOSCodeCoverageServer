@@ -34,3 +34,44 @@ The Web layer never receives arbitrary filesystem paths and browser text uses sa
 Report JSON reads remain size-bounded: ordinary metadata and independent LLVM exports use a 128 MiB limit. `cumulative-line-coverage.json` retains its separate 512 MiB limit for large legacy inline reports; the required schema-2 `mapping-evidence.json` has a dedicated budget of the same size so extracting inline decisions into a shared table does not subject them to the smaller metadata limit. Each file is bounded independently. Summary, file details and strict MR snapshots share the decoder after completion output-set, size and SHA-256 verification, including the referenced mapping table. New analysis versions create fresh immutable results; ordinary reads continue serving old reports without requiring reanalysis. The real-publisher capacity regression is covered in `tests/analysis/test_cycle_coverage.py`; table-boundary and ordinary-metadata limits are covered in `tests/web/test_report_ui.py`.
 
 Large-file mapping first proves complete earliest/latest subsequence embeddings or uses a bounded edit-distance band; repeated text alone cannot invalidate a uniquely ordered unchanged block. If both alignment budgets are exhausted, no unproven Git candidate inherits coverage: common rows remain unknown, while definite novel rows remain uncovered. Text uniqueness alone does not prove forced identity across optimal alignments. Rename ambiguity is checked only against actual competing removed/added identities using fixed, literal-path Git comparisons, so an unrelated added file does not invalidate a rename.
+
+Android adds an explicit JaCoCo independent-line adapter to this
+same MR projection/cache path. Exact refs also merge history. Original instruction
+counters remain available separately from formal compiler-proven inheritance;
+only raw complete same-Build lines become MR historical candidates. Web exposes
+root-isolated complete Build source separately from MR changed files and labels
+Android/JaCoCo, variant, strict instruction semantics and partial red. Extension
+metadata is optional, keeping prior iOS consumers and non-strict category-only
+statistics. P3 isolated acceptance and later target-device/P4 boundaries are recorded in the task status.
+
+Extension resolver HTTP responses keep the legacy exact-key JSON report reference.
+Optional `X-Coverage-Engine` and `X-Coverage-Variant` headers label Android in new
+clients; old clients ignore them. Full formal report/Cycle Web metadata remains
+optional JSON. The shared projection may be non-strict even with exact refs when
+formal/compiler and historical-line classifications differ; extension category-only
+statistics are preserved while Cycle Web computes its independent MR ratio.
+
+Android strict classification requires matching refs, summary totals and the complete
+`(repo_relative_path, new_line_number) -> state` map. Equal totals cannot authorize
+strict mode when rows differ; duplicate coordinates also reject strict mode. The
+comparison reuses the same completion-verified formal snapshot supplied to the
+projector and runs outside the shared cache lock. Classification changes advance
+the MR cache identity without rewriting issued snapshots or stored results.
+
+Valid complete historical hits still win. Otherwise verified current Android
+instruction counters (including partial red and zero hits), from independent or
+completion-verified formal evidence, take precedence over an unrelated historical
+read/mapping failure. Historical failures cannot remove those current rows from the
+MR denominator. This priority does not authorize unresolved coordinates, root/module
+mismatches or historical-only negative evidence as current measurements.
+
+Android formal snapshots also carry the main-tree path/root/module bindings from
+their completion-verified `source-index.json`. These bindings remain authoritative
+when current independent evidence is unreadable; a current-head formal index
+missing a path cannot authorize arbitrary historical ownership. Main-tree path
+duplicates are rejected. Formal raw-complete green fallback carries the selected
+Build identity, formal input-set SHA and completion-declared `line-evidence.json`
+SHA, preserving the extension's existing evidence checks. Partial/inherited-only
+formal counters do not become raw complete historical hits. The same validated
+read supplies bindings, line states and evidence identity without a second output
+hash scan. MR cache identity is `mr-lines/19`.

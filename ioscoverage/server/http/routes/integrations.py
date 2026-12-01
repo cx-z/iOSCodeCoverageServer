@@ -6,6 +6,7 @@ import re
 from ioscoverage.integrations.gitlab_mr import GitLabMRClientError
 from ioscoverage.storage.coverage_store import CoverageStoreError
 from ioscoverage.storage.reports import CoverageReportError
+from ioscoverage.server.mr_coverage_resolver import extension_transport
 
 
 class IntegrationRoutesMixin:
@@ -66,4 +67,5 @@ class IntegrationRoutesMixin:
             resolution_status=document.get("status", "file"),
             can_annotate=document.get("can_annotate", True),
         )
-        self._send_json(HTTPStatus.OK, document)
+        document,headers = extension_transport(document)
+        self._send_json(HTTPStatus.OK, document, extra_headers=headers)

@@ -34,21 +34,28 @@ class ProjectDefinition:
     display_name: str
     repository_path: Path
     gitlab: GitLabProject
-    allowed_bundle_ids: Tuple[str, ...]
+    allowed_bundle_ids: Tuple[str, ...] = ()
     compiler_repository_names: Tuple[str, ...] = ()
+    platform: str = "ios"
+    coverage_engine: str = "llvm"
+    allowed_application_ids: Tuple[str, ...] = ()
 
 
 class ProjectRegistry:
     """Loads trusted project definitions once and resolves immutable contexts."""
 
-    def __init__(self, definitions: Iterable[ProjectDefinition]):
+    def __init__(self, definitions: Iterable[ProjectDefinition], schema_version: int = 1):
         values = tuple(definitions)
         if not values:
             raise ProjectRegistryError("project_registry_empty", "at least one project is required")
+        if any(item.platform == "android" for item in values):
+            schema_version = 2
         by_project: Dict[str, ProjectDefinition] = {}
         by_gitlab: Dict[Tuple[str, str], ProjectDefinition] = {}
         repositories: Dict[str, GitRepository] = {}
         for definition in values:
+            if (definition.platform, definition.coverage_engine) not in (("ios", "llvm"), ("android", "jacoco")):
+                raise ProjectRegistryError("project_registry_invalid", "unsupported platform/engine")
             if definition.project in by_project:
                 raise ProjectRegistryError("duplicate_project", "project keys must be unique")
             gitlab_key = (definition.gitlab.host, definition.gitlab.project_path)
@@ -60,6 +67,7 @@ class ProjectRegistry:
                 raise ProjectRegistryError(error.code, error.message) from error
             by_project[definition.project] = definition
             by_gitlab[gitlab_key] = definition
+        self._schema_version = schema_version
         self._definitions = values
         self._by_project = by_project
         self._by_gitlab = by_gitlab
@@ -83,15 +91,15 @@ class ProjectRegistry:
 
         if not isinstance(payload, dict) or set(payload) != {"schema_version", "projects"}:
             raise ProjectRegistryError("project_registry_invalid", "projects.json has unknown or missing fields")
-        if payload["schema_version"] != 1 or not isinstance(payload["projects"], list):
+        if type(payload["schema_version"]) is not int or payload["schema_version"] not in (1, 2) or not isinstance(payload["projects"], list):
             raise ProjectRegistryError("project_registry_invalid", "projects.json schema_version must be 1")
-        return cls(cls._parse_definition(item) for item in payload["projects"])
+        return cls((cls._parse_definition(item, payload["schema_version"]) for item in payload["projects"]), payload["schema_version"])
 
     def to_document(self) -> Mapping[str, object]:
         """Serializes the startup-fixed definitions for the private analysis worker."""
 
         return {
-            "schema_version": 1,
+            "schema_version": self._schema_version,
             "projects": [
                 {
                     "project": item.project,
@@ -101,30 +109,44 @@ class ProjectRegistry:
                         "host": item.gitlab.host,
                         "project_path": item.gitlab.project_path,
                     },
-                    "allowed_bundle_ids": list(item.allowed_bundle_ids),
-                    "compiler_repository_names": list(
+                    **({"platform": item.platform, "coverage_engine": item.coverage_engine}
+                       if self._schema_version == 2 else {}),
+                    **({"allowed_application_ids": list(item.allowed_application_ids)}
+                       if item.platform == "android" else {"allowed_bundle_ids": list(item.allowed_bundle_ids)}),
+                    **({"compiler_repository_names": list(
                         item.compiler_repository_names or (item.repository_path.name,)
-                    ),
+                    )} if item.platform == "ios" else {}),
                 }
                 for item in self._definitions
             ],
         }
 
     @staticmethod
-    def _parse_definition(value: object) -> ProjectDefinition:
+    def _parse_definition(value: object, schema_version: int = 1) -> ProjectDefinition:
         """Validates one project and its optional compiler directory-name allowlist."""
 
+        platform, engine = "ios", "llvm"
+        if schema_version == 2:
+            if not isinstance(value, dict):
+                raise ProjectRegistryError("project_registry_invalid", "project must be an object")
+            platform, engine = value.get("platform"), value.get("coverage_engine")
+            if (platform, engine) not in (("ios", "llvm"), ("android", "jacoco")):
+                raise ProjectRegistryError("project_registry_invalid", "unsupported platform/engine")
+        identity_field = "allowed_application_ids" if platform == "android" else "allowed_bundle_ids"
         required = {
-            "project", "display_name", "repository_path", "gitlab", "allowed_bundle_ids"
+            "project", "display_name", "repository_path", "gitlab", identity_field
         }
+        if schema_version == 2:
+            required |= {"platform", "coverage_engine"}
+        optional = {"compiler_repository_names"} if platform == "ios" else set()
         if (not isinstance(value, dict) or not required.issubset(value)
-                or set(value) - required - {"compiler_repository_names"}):
+                or set(value) - required - optional):
             raise ProjectRegistryError("project_registry_invalid", "project definition has unknown or missing fields")
         project = value["project"]
         display_name = value["display_name"]
         repository_text = value["repository_path"]
         gitlab = value["gitlab"]
-        bundle_ids = value["allowed_bundle_ids"]
+        bundle_ids = value[identity_field]
         if not isinstance(project, str) or not PROJECT_KEY_PATTERN.fullmatch(project):
             raise ProjectRegistryError("project_registry_invalid", "project key is invalid")
         if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 128:
@@ -161,8 +183,10 @@ class ProjectRegistry:
             display_name=display_name.strip(),
             repository_path=Path(repository_text).resolve(),
             gitlab=GitLabProject(host=host, project_path=project_path),
-            allowed_bundle_ids=tuple(bundle_ids),
-            compiler_repository_names=tuple(sorted(names)),
+            allowed_bundle_ids=tuple(bundle_ids) if platform == "ios" else (),
+            allowed_application_ids=tuple(bundle_ids) if platform == "android" else (),
+            platform=platform, coverage_engine=engine,
+            compiler_repository_names=tuple(sorted(names)) if platform == "ios" else (),
         )
 
     @property

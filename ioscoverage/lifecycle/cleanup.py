@@ -203,6 +203,9 @@ class RuntimeDataCleaner:
 
         for state in snapshot["states"]:
             cycle_id = str(state["cycle_id"])
+            if any(build.get("platform", "ios") != "ios" or build.get("coverage_engine", "llvm") != "llvm" for build in builds.values() if str(build["cycle_id"]) == cycle_id):
+                skipped.append({"cycle_id": cycle_id, "reason": "engine_inputs_retained"})
+                continue
             orchestration_sha = state.get("latest_success_orchestration_sha256")
             if not isinstance(orchestration_sha, str):
                 skipped.append({"cycle_id": cycle_id, "reason": "no_latest_success"})

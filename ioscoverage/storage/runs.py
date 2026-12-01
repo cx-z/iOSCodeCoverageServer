@@ -19,6 +19,7 @@ from ioscoverage.integrations.git_repository import GitRepositoryError
 from ioscoverage.storage.common import *
 from ioscoverage.storage.profile_format import payload_name, profile_extension
 from ioscoverage.storage.run_aggregation import validate_aggregation
+from ioscoverage.storage.android_contract import validate_run, run_matches_build
 
 
 class RunStoreMixin:
@@ -48,13 +49,19 @@ class RunStoreMixin:
         metadata_sha256 = hashlib.sha256(metadata_bytes).hexdigest()
 
         with self._mutation_lock:
-            self.get_cycle(cycle_id)
+            cycle = self.get_cycle(cycle_id)
+            definition = self.project_definition(cycle["project"])
+            android = metadata.get("schema_version") == 2
+            if android != (definition.platform == "android") or (android and metadata["application_id"] not in definition.allowed_application_ids):
+                raise CoverageStoreError("run_project_mismatch", "Run platform or application is not allowed")
             registered_build = self._find_build(build_id)
             if registered_build is not None and registered_build["cycle_id"] != cycle_id:
                 raise CoverageStoreError(
                     "build_cycle_mismatch",
                     "build_id is registered under a different cycle_id",
                 )
+            if registered_build is not None and not run_matches_build(metadata, json.loads(registered_build["manifest_json"])):
+                raise CoverageStoreError("run_build_mismatch", "Run does not match its immutable Build")
             existing = self._find_run(run_id)
             if existing is not None:
                 replay_size = self._verify_stream(
@@ -73,6 +80,11 @@ class RunStoreMixin:
                         "run_id is already stored with different metadata or profile content",
                     )
                 self._assert_run_files_exist(cycle_id, run_id)
+                if android:
+                    base = self._run_directory(cycle_id, run_id)
+                    self._verify_persisted_file(base / payload_name(metadata), replay_size, declared_sha256)
+                    expected_metadata = metadata_bytes + b"\n"
+                    self._verify_persisted_file(base / "metadata.json", len(expected_metadata), hashlib.sha256(expected_metadata).hexdigest())
                 return self.get_run(run_id), True
 
             staging_dir = self._make_staging_directory("run")
@@ -86,6 +98,10 @@ class RunStoreMixin:
                     None,
                     max_profile_bytes,
                 )
+                if extension == ".exec":
+                    from ioscoverage.storage.android_exec import validate_exec
+                    with (staging_dir / payload_name(metadata)).open("rb") as profile:
+                        validate_exec(profile)
                 if extension == ".profdata":
                     with (staging_dir / payload_name(metadata)).open("rb") as profile:
                         header = profile.read(16)
@@ -93,16 +109,19 @@ class RunStoreMixin:
                         raise CoverageStoreError("invalid_metadata", "indexed payload has no indexed profile header")
                 self._write_bytes(staging_dir / "upload.sha256", (declared_sha256 + "\n").encode("ascii"))
                 final_dir.parent.mkdir(parents=True, exist_ok=True)
-                if final_dir.exists():
-                    raise CoverageStoreError(
-                        "storage_conflict", "Run storage path already exists without metadata"
-                    )
-                os.replace(str(staging_dir), str(final_dir))
-                self._fsync_directory(final_dir.parent)
+                recovered = False
+                if android:
+                    recovered = self._publish_android_input(staging_dir, final_dir)
+                else:
+                    if final_dir.exists():
+                        raise CoverageStoreError("storage_conflict", "Run storage path already exists without metadata")
+                    os.replace(str(staging_dir), str(final_dir))
+                    self._fsync_directory(final_dir.parent)
                 try:
                     self._insert_run(normalized, metadata_sha256, metadata_bytes.decode("utf-8"), declared_sha256, actual_size)
                 except Exception:
-                    shutil.rmtree(str(final_dir), ignore_errors=True)
+                    if not recovered:
+                        shutil.rmtree(str(final_dir), ignore_errors=True)
                     raise
             finally:
                 if staging_dir.exists():
@@ -142,12 +161,13 @@ class RunStoreMixin:
                     id, cycle_id, build_id, schema_version, device_id, process_id,
                     launch_id, captured_at, received_at, metadata_sha256, metadata_json,
                     payload_sha256, payload_size, state, analyzable, error_message
-                ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     normalized["run_id"],
                     normalized["cycle_id"],
                     normalized["build_id"],
+                    normalized.get("schema_version", 1),
                     normalized["device_id"],
                     str(normalized["process_id"]),
                     normalized["launch_id"],
@@ -162,9 +182,14 @@ class RunStoreMixin:
                     error_message,
                 ),
             )
+            if normalized.get("schema_version") == 2 and analyzable:
+                from ioscoverage.storage.analysis_state import AnalysisStateStore
+                AnalysisStateStore.request_in_transaction(connection, normalized["cycle_id"], "run_uploaded", normalized["run_id"], self._utc_now())
     def _validate_run_metadata(self, metadata: Mapping[str, object]) -> Dict[str, object]:
         """Validates required Run identity while retaining allowed diagnostic metadata."""
 
+        if metadata.get("schema_version") == 2:
+            return validate_run(self, metadata)
         allowed = {
             "schema_version",
             "run_id",

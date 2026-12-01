@@ -3,6 +3,7 @@
 import hashlib
 import copy
 from collections import Counter
+from pathlib import PurePosixPath
 
 from ioscoverage.analysis.diff.git_diff_parser import GitDiffParseError, parse_name_status_z, parse_unified_zero_patch
 from ioscoverage.storage.coverage_store import CoverageStoreError
@@ -14,8 +15,8 @@ from ioscoverage.analysis.mapping.source_region import (
 )
 from ioscoverage.analysis.mapping.mr_lines import verified_line_mapping
 from ioscoverage.analysis.mapping.file_classification import is_non_instrumented_file
-from ioscoverage.analysis.mapping.source_comments import supports_comment_classification
-from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
+from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines, supports_non_executable_classification
+from ioscoverage.analysis.mapping.jvm_source_non_executable import JVM_SUFFIXES
 from ioscoverage.integrations.git_repository import GitRepositoryError
 
 LOCAL_ERRORS = (CoverageStoreError, GitRepositoryError, GitDiffParseError, SourceRegionMappingError, CoverageExportError,
@@ -44,7 +45,7 @@ def exclude_snapshot_non_executable(snapshot, source_loader):
     changed = False
     for file in result["files"]:
         non_instrumented = is_non_instrumented_file(file["repo_relative_path"])
-        if not non_instrumented and not supports_comment_classification(file["repo_relative_path"]):
+        if not non_instrumented and not supports_non_executable_classification(file["repo_relative_path"]):
             continue
         detail = result["details"][file["file_id"]]
         try:
@@ -56,6 +57,8 @@ def exclude_snapshot_non_executable(snapshot, source_loader):
         file_changed = False
         for line in detail["lines"]:
             reason = "non_instrumented_file_type" if non_instrumented else excluded.get(line["new_line_number"])
+            if PurePosixPath(file['repo_relative_path']).suffix in JVM_SUFFIXES and line.get('instruction_evidence'):
+                continue
             if reason:
                 line.update(state="not_measurable", reason=reason, regions=[], coverage_source="none")
                 line.pop("evidence", None)
@@ -90,12 +93,35 @@ class MergeRequestPresentation:
         self.rename_checks = {}
         current_diff = self._diff(diff["base_sha"], diff["head_sha"])
         prepared = []
+        current_bindings = {}
+        if published is not None:
+            # Formal ownership survives an unavailable independent completion.
+            current_bindings = published.get('source_bindings')
+            if current_bindings is None:
+                current_bindings = next(((item.get('payload') or {}).get('source_bindings',{}) for item in evidence
+                    if item.get('build_id') == published['build_id'] and item.get('payload')), {})
         for item in evidence:
             try:
                 build = self.coverage_store.get_build(item["build_id"])
                 if build["cycle_id"] != cycle_id or build["artifact_state"] != "ready":
                     raise ValueError("evidence ownership")
                 inputs = item.get("inputs", {})
+                if (item.get('payload') or {}).get('coverage_engine') == 'jacoco' and self.definition.platform == 'android':
+                    if inputs.get('cycle_id') != cycle_id or inputs.get('build_id') != build['id'] or inputs.get('manifest_sha256') != build['manifest_sha256']:
+                        raise ValueError('Android evidence identity differs')
+                    if published is not None:
+                        selected = self.coverage_store.get_build(published['build_id'])
+                        a, b = build['manifest'], selected['manifest']
+                        if any(a[k] != b[k] for k in ('variant','application_id','process_scope','scope_policy','jacoco_version')):
+                            continue
+                    prepared.append(dict(build=build,item=item,android=item['payload']['lines'],
+                        compiled_exclusions=item['payload'].get('compiled_exclusions',{}),
+                        source_bindings=item['payload'].get('source_bindings',{}),current_bindings=current_bindings,
+                        binding_required=published is not None and 'source_bindings' in published and selected['git_sha'] == diff['head_sha'],
+                        current_build=published is not None and published['build_id'] == build['id'] and build['git_sha'] == diff['head_sha'],
+                        source=lambda path,sha=build['git_sha']:self.repository.source(sha,path),
+                        target_sha=diff['head_sha'],diff=self._diff(build['git_sha'],diff['head_sha'])))
+                    continue
                 identity = inputs.get("build", {})
                 if item.get("payload") is None or inputs.get("cycle_id") != cycle_id or inputs.get("build_id") != build["id"]:
                     raise ValueError("evidence unavailable")
@@ -119,6 +145,7 @@ class MergeRequestPresentation:
                 if build["cycle_id"] != cycle_id or build["artifact_state"] != "ready":
                     raise ValueError("published evidence ownership")
                 prepared.append({"build": build, "source": lambda path, sha=build["git_sha"]: self.repository.source(sha, path),
+                    "evidence_identity": published.get('evidence_identity'),
                     "published": {detail["file"]["repo_relative_path"]: {
                         line["new_line_number"]: line for line in detail["lines"]}
                         for detail in published["details"].values()},
@@ -145,10 +172,17 @@ class MergeRequestPresentation:
                     hit = next((value for value in options if value["state"] == "covered"), None)
                     if non_instrumented:
                         decision = {"state": "not_measurable", "reason": "non_instrumented_file_type"}
-                    elif number in excluded:
+                    elif number in excluded and not (PurePosixPath(path).suffix in JVM_SUFFIXES and
+                            any(value.get('measured') or value['state'] == 'covered' for value in options)):
                         decision = {"state": "not_measurable", "reason": excluded[number]}
                     elif hit is not None:
                         decision = hit
+                    elif any(value.get('compiled_non_measurable') for value in options) and not any(value.get('measured') for value in options):
+                        value = next(value for value in options if value.get('compiled_non_measurable'))
+                        decision = dict(state='not_measurable',reason=value['reason'])
+                    elif any(value.get('current_measured') for value in options):
+                        # A failed historical source cannot erase verified current instructions.
+                        decision = {'state': 'uncovered', 'reason': 'no_applicable_complete_hit'}
                     elif any(value["state"] == "unknown" for value in options):
                         decision = {"state": "unknown", "reason": "mapping_or_evidence_unavailable"}
                     elif any(value.get("measured") for value in options):
@@ -195,7 +229,8 @@ class MergeRequestPresentation:
             old = entry["source"](historical_path)
             mapping = build_file_line_mapping(path, old, current, change)
             valid, ambiguous = verified_line_mapping(old, current, mapping.current_to_historical_lines)
-            return {**entry, "path": historical_path, "old": old.splitlines(), "mapping": valid, "ambiguous": ambiguous}
+            return {**entry, "path": historical_path, "current_path": path, "exact_source": old == current,
+                    "old": old.splitlines(), "mapping": valid, "ambiguous": ambiguous}
         except LOCAL_ERRORS:
             self.retryable = True
             return None
@@ -231,8 +266,35 @@ class MergeRequestPresentation:
         if entry.get("new") or number not in entry["mapping"]:
             return {"state": "uncovered"}
         path = entry["path"]
+        if 'android' in entry:
+            expected = entry.get('current_bindings',{}).get(entry.get('current_path',path))
+            actual = entry.get('source_bindings',{}).get(path)
+            if (expected is None and entry.get('binding_required')) or (expected is not None and actual != expected):
+                return {'state':'unknown'}
+            line = entry['android'].get((path,entry['mapping'][number]))
+            if line is None:
+                reason = entry.get('compiled_exclusions',{}).get((path,entry['mapping'][number]))
+                if reason and entry.get('current_build') and entry.get('exact_source') and expected is not None and actual == expected:
+                    return dict(state='not_measurable',reason=reason,compiled_non_measurable=True)
+                return {'state':'unknown'}
+            if line['covered'] <= 0 or line['missed'] != 0 or line['state'] != 'covered':
+                return {'state':'uncovered','measured':True,
+                        'current_measured':entry.get('current_build',False)}
+            return dict(state='covered',coverage_source='current_build' if entry.get('current_build') else 'historical_inheritance',evidence=dict(
+                build_id=entry['build']['id'],git_sha=entry['build']['git_sha'],
+                input_set_sha256=entry['item']['input_set_sha256'],export_sha256=entry['item']['export_sha256'],
+                source_root_id=line['source_root_id'],historical_line=line['line']))
         if "published" in entry:
             line = entry["published"].get(path, {}).get(entry["mapping"][number])
+            if line and line.get('coverage_engine') == 'jacoco':
+                raw = line.get('instruction_evidence') or {}
+                if line['state'] == 'covered' and raw.get('covered',0) > 0 and raw.get('missed') == 0 and entry.get('evidence_identity'):
+                    return dict(state='covered',coverage_source='historical_inheritance',evidence=dict(
+                        build_id=entry['build']['id'],git_sha=entry['build']['git_sha'],
+                        **entry['evidence_identity']))
+                measured = raw.get('covered',0) + raw.get('missed',0) > 0
+                return {'state':'uncovered','measured':measured,
+                        'current_measured':measured and entry['build']['git_sha'] == entry['target_sha']}
             if line and line["state"] == "covered" and line["regions"] and all(region["covered"] for region in line["regions"]):
                 return {"state": "covered", "coverage_source": line["coverage_source"], "regions": line["regions"]}
             return {"state": "uncovered"}

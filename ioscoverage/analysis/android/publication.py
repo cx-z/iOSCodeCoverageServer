@@ -1,0 +1,73 @@
+"""Immutable Android result publication using the existing completion contract."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+
+
+def encoded(value):
+    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
+
+
+def identity(value):
+    return hashlib.sha256(encoded(value)).hexdigest()
+
+
+def file_identity(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("analysis input is missing or unsafe")
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while True:
+            raw = stream.read(1024*1024)
+            if not raw:
+                break
+            digest.update(raw)
+    return dict(size=path.stat().st_size,sha256=digest.hexdigest())
+
+
+def write(path,value):
+    with path.open("xb") as output:
+        output.write(encoded(value)+b"\n")
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def sync(path):
+    descriptor = os.open(path,os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def publish(staging,destination,identity_field,value):
+    """Sync all output bytes and ancestry; never replace an existing result."""
+    outputs = {}
+    for path in sorted(staging.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("unsafe staged output")
+        if path.is_file():
+            with path.open("rb") as stream:
+                os.fsync(stream.fileno())
+            outputs[path.relative_to(staging).as_posix()] = file_identity(path)
+    write(staging / "complete.json",dict(status="complete",schema_version=1,outputs=outputs,**{identity_field:value}))
+    for directory in sorted((p for p in staging.rglob("*") if p.is_dir()),key=lambda p:len(p.parts),reverse=True):
+        sync(directory)
+    sync(staging)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    if destination.exists():
+        raise ValueError("immutable result already exists")
+    os.rename(staging,destination)
+    parent = destination.parent
+    while True:
+        sync(parent)
+        if parent.parent == parent:
+            break
+        parent = parent.parent
+
+
+def reference(directory,identity_field,value):
+    return dict(output_directory=str(directory),completion=file_identity(directory / "complete.json"),
+                summary=file_identity(directory / "summary.json"),**{identity_field:value})

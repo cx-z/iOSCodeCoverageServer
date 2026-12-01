@@ -71,7 +71,7 @@ class AnalysisRoutesMixin:
         )
         self._send_json(HTTPStatus.ACCEPTED, self._analysis_api_document(state))
     def _request_analysis_safely(
-        self, cycle_id: str, trigger: str, latest_run_id: Optional[str] = None
+        self, cycle_id: str, trigger: str, latest_run_id: Optional[str] = None, persisted: bool = False
     ) -> None:
         """Requests background work without changing a committed Build/Run response."""
 
@@ -79,7 +79,7 @@ class AnalysisRoutesMixin:
         if scheduler is None:
             return
         try:
-            state = scheduler.request_analysis(cycle_id, trigger, latest_run_id)
+            state = scheduler.notify_persisted(cycle_id) if persisted else scheduler.request_analysis(cycle_id, trigger, latest_run_id)
         except (AnalysisStateStoreError, AnalysisSchedulerError) as error:
             self._log_event(
                 "analysis_request_failed",

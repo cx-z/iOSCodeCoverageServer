@@ -25,13 +25,15 @@ python3 analyze_cycle_latest.py \
 
 1. current Build 必须 `artifact_state=ready` 且 `git_sha == Cycle.head_sha`；有多个同提交 Build 时，以 `(created_at, build_id)` 最大者稳定选为 current；没有匹配项时失败。
 2. 历史输入必须属于同一 Cycle、ready、`created_at` 不晚于 current，并至少有一条 `state=uploaded`、`analyzable=true`、`error_message` 为空的 Run。
-3. 每个入选 Build 使用快照内全部有效 Run，按 `run_id` 排序；任一选中 Run 的 metadata、profraw size/SHA 损坏会使整个编排失败，不会被跳过。
+3. 每个入选 Build 使用快照内全部有效 Run，按 `run_id` 排序；任一选中 Run 的 metadata、raw/indexed payload size/SHA 损坏会使整个编排失败，不会被跳过。
 4. 无有效 Run 的 Build 记录 `skip_reason=no_analyzable_runs`；invalid 或晚于 current 的 Build 也记录明确原因。
 5. 每个 Build 独立运行单 Build LLVM，不跨 Build 合并 `.profraw` 或 `.profdata`；current diff 与累计算法仍由既有分析器负责。
 
+上述选择约束的是正式 Cycle 成功报告。缺少 current Build 或其有效 Run 时，同一次编排仍可独立分析其他有有效 Run 的 ready Build 并发布 Build evidence；正式分析保留原失败状态与旧 latest success，供当前 MR 投影读取的独立证据不等于正式成功。见 [自动分析工作流](../knowledge/workflows/automatic_analysis.md)。
+
 ## Git 与工作树边界
 
-仓库由 `Cycle.project -> ProjectRegistry` 固定解析，CLI 不能覆盖。底层分析器验证该项目仓库根、每个 Build 的三个 commit object 和精确 merge-base。LLVM 只读取登记的 Mach-O、dSYM 和 profraw；diff 使用固定 SHA；源码只通过：
+仓库由 `Cycle.project -> ProjectRegistry` 固定解析，CLI 不能覆盖。底层分析器验证该项目仓库根、每个 Build 的三个 commit object 和精确 merge-base。LLVM 只读取登记的 Mach-O、dSYM、raw/indexed Run payload 及已验证的 retained baseline；diff 使用固定 SHA；源码只通过：
 
 ```text
 git show <commit_sha>:<repo_relative_path>
@@ -49,7 +51,7 @@ git show <commit_sha>:<repo_relative_path>
 - Cycle 的 ID、base/head、状态与持久时间身份；
 - current Build 身份与选择规则；
 - 全部入选 Build 的三个比较 SHA、coverage binary、manifest SHA、登记产物 size/SHA；
-- 各 Build 快照内全部有效 Run 的 ID、metadata SHA、profraw size/SHA；
+- 各 Build 快照内全部有效 Run 的 ID、metadata SHA、raw/indexed payload size/SHA；
 - 被跳过 Build 的身份和原因；
 - Build/Run 固定排序规则。
 

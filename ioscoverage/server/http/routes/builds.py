@@ -38,9 +38,9 @@ class BuildRoutesMixin:
 
         try:
             text_fields, file_fields = self._read_multipart_body(
-                {"manifest"}, {"main_executable", "dsym"},
+                {"manifest"}, set(),
                 self.config.max_build_artifact_bytes * 3 + MULTIPART_OVERHEAD_BYTES,
-                optional_file_fields={"debug_dylib"},
+                optional_file_fields={"main_executable", "dsym", "debug_dylib", "apk", "analysis_bundle"},
             )
             manifest = self._decode_json_field(text_fields["manifest"], "manifest")
             artifacts = {
@@ -51,6 +51,8 @@ class BuildRoutesMixin:
                     manifest, artifacts, self.config.max_build_artifact_bytes
                 )
             except CoverageStoreError as error:
+                if error.code == "artifact_set_mismatch" and manifest.get("schema_version") != 2 and not {"main_executable", "dsym"}.issubset(file_fields):
+                    raise CoverageStoreError("invalid_multipart_fields", "multipart fields do not match the endpoint contract") from error
                 synchronizer = self.config.repository_sync_service
                 if error.code != "git_object_not_found" or synchronizer is None:
                     raise
@@ -76,7 +78,8 @@ class BuildRoutesMixin:
         )
         if not duplicate and int(build["pending_runs_promoted"]) > 0:
             self._request_analysis_safely(
-                str(build["cycle_id"]), "pending_runs_promoted"
+                str(build["cycle_id"]), "pending_runs_promoted",
+                persisted=build["manifest"].get("schema_version") == 2
             )
         self._send_json(
             HTTPStatus.OK if duplicate else HTTPStatus.CREATED,

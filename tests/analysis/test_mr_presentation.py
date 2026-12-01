@@ -72,6 +72,37 @@ class MRPresentationTests(unittest.TestCase):
                   for detail in result['details'].values()}
         return states, result
 
+    def test_jvm_comments_use_full_snapshot_without_applying_native_declaration_rules(self):
+        """Both languages exclude reliable comments, preserving unresolved/runtime spelling."""
+        source = '// comment\n\n/* multi\n comment */\nclass Model {}\ncall()\n'
+        sha = self.commit({'Model.kt': source, 'Model.java': source})
+        states, _ = self.project(sha, evidence=[])
+        for path in ('Model.kt', 'Model.java'):
+            self.assertEqual([states[path][number] for number in range(1, 7)],
+                             ['not_measurable']*4 + ['uncovered']*2)
+
+    def test_gradle_configuration_is_gray_without_hiding_app_source(self):
+        """A build expression executes in Gradle, outside the measured APK/native runtime."""
+        sha = self.commit({'build.gradle': 'plugins { id "java-library" }\n',
+                           'settings.gradle.kts': 'include(":app")\n',
+                           'Build.kt': 'fun build() = execute()\n'})
+        states, result = self.project(sha, evidence=[])
+        self.assertEqual(states['build.gradle'][1], 'not_measurable')
+        self.assertEqual(states['settings.gradle.kts'][1], 'not_measurable')
+        self.assertEqual(states['Build.kt'][1], 'uncovered')
+        self.assertEqual(result['summary']['measurable'], 0)
+
+    def test_strict_jvm_snapshot_does_not_overwrite_measured_compiler_rows(self):
+        """Strict display uses the same lexer but retains positive instruction evidence."""
+        descriptor = dict(file_id='file', repo_relative_path='Model.kt')
+        rows = [dict(new_line_number=i, state='unknown', regions=[], coverage_source='none') for i in (1, 2, 3)]
+        rows[1].update(state='uncovered', instruction_evidence=dict(covered=1, missed=1))
+        snapshot = dict(files=[descriptor], details={'file':dict(file=descriptor, lines=rows)}, summary={})
+        result = exclude_snapshot_non_executable(snapshot, lambda path: '// comment\n\nrun()\n')
+        self.assertEqual([row['state'] for row in result['details']['file']['lines']],
+                         ['not_measurable', 'uncovered', 'unknown'])
+        self.assertEqual(snapshot['details']['file']['lines'][0]['state'], 'unknown')
+
     def test_P01_P02_P03_P05_partial_edits_consecutive_commits_restore(self):
         """Only modified lines lose the original region's hit, even after further commits."""
         source = self.original.replace('execute_13()', 'changed_13()')

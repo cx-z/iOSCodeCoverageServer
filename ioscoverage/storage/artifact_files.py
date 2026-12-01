@@ -110,3 +110,53 @@ class ArtifactFileMixin:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
+
+    def _publish_android_input(self, staging: Path, final: Path) -> bool:
+        """Publishes once or resumes an exact orphan under the store mutation guard."""
+
+        if final.exists() or final.is_symlink():
+            if final.is_symlink() or not final.is_dir():
+                raise CoverageStoreError("storage_conflict", "interrupted input path is unsafe")
+            expected = {str(p.relative_to(staging)) for p in staging.rglob("*")}
+            actual = {str(p.relative_to(final)) for p in final.rglob("*")}
+            if expected != actual:
+                raise CoverageStoreError("storage_conflict", "interrupted input has different content")
+            for relative in expected:
+                old, new = final / relative, staging / relative
+                if old.is_symlink() or old.is_dir() != new.is_dir():
+                    raise CoverageStoreError("storage_conflict", "interrupted input path is unsafe")
+                if new.is_file():
+                    with new.open("rb") as stream:
+                        size, digest = self._stream_and_hash(stream, None, new.stat().st_size)
+                    self._verify_persisted_file(old, size, digest, "storage_conflict")
+            for directory in sorted((p for p in final.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+                self._fsync_directory(directory)
+            recovered = True
+        else:
+            self._fsync_directory(staging)
+            os.rename(str(staging), str(final))
+            recovered = False
+        # Newly created ancestry must be durable too, before SQLite can commit.
+        current = final
+        while current != self.data_dir:
+            self._fsync_directory(current)
+            current = current.parent
+        self._fsync_directory(self.data_dir)
+        return recovered
+
+    def _verify_persisted_file(self, path: Path, size: int, digest: str, code="stored_file_corrupt") -> None:
+        """Checks immutable bytes without following links and re-fsyncs recovery input."""
+
+        import stat
+        try:
+            descriptor = os.open(str(path), os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, "rb") as stream:
+                status = os.fstat(stream.fileno())
+                if not stat.S_ISREG(status.st_mode) or status.st_size != size:
+                    raise CoverageStoreError(code, "stored input differs from its immutable identity")
+                actual_size, actual_sha = self._stream_and_hash(stream, None, size)
+                if actual_size != size or actual_sha != digest:
+                    raise CoverageStoreError(code, "stored input differs from its immutable identity")
+                os.fsync(stream.fileno())
+        except OSError as error:
+            raise CoverageStoreError(code, "stored input is missing or unsafe") from error

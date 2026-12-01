@@ -38,6 +38,8 @@ Xcode:        /Applications/Xcode263.app/Contents/Developer
 
 成功和失败都输出 JSON。成功结果包含 `input_set_sha256`、输出目录、`idempotent_replay` 和完整 summary；失败结果包含稳定 `error` 与安全说明。
 
+Run 可以是原始 `.profraw` 或带来源声明的 indexed `.profdata`；两者都按实际 payload 的 size/SHA 校验并交给同 Build LLVM 管线。来源声明不创建额外 Run，不代替 LLVM 验证。清理后的缺失 payload 只有通过 completion 保护的 retained baseline 才可复用，详见 [分析模块](../knowledge/modules/analysis.md)。
+
 ## 分析前校验
 
 SQLite 以 URI `mode=ro` 和 `query_only` 打开。LLVM 启动前必须全部满足：
@@ -48,7 +50,7 @@ SQLite 以 URI `mode=ro` 和 `query_only` 打开。LLVM 启动前必须全部满
 - 全部实际 Build 产物 size/SHA 与 manifest、SQLite 一致；
 - 复用服务端安全 ZIP 解压和 Xcode 26.3 `dwarfdump`，重新验证 Mach-O/dSYM UUID 及分析主体与 dSYM 的 UUID 包含关系；
 - 每个 Run 属于指定 Cycle/Build，且 `state=uploaded`、`analyzable=true`、`error_message` 为空；
-- 每个 Run 的 metadata、profraw size/SHA 和 `upload.sha256` 与 SQLite 一致；
+- 每个 Run 的 metadata、raw/indexed payload size/SHA 和 `upload.sha256` 与 SQLite 一致；
 - 注册项目仓库确实是配置指向的 Git 工作树根；
 - Build 的 `git_sha`、`target_sha_at_build`、`merge_base_sha` 都是存在的 commit object，且声明的 merge-base 正确。
 
@@ -66,7 +68,7 @@ DEVELOPER_DIR=/Applications/Xcode263.app/Contents/Developer
 
 1. Xcode 26.3 与 `dwarfdump` 校验；
 2. 记录 Xcode、`llvm-profdata`、`llvm-cov` 版本；
-3. 对每个 profraw 分别执行 `xcrun llvm-profdata show --binary-ids`；
+3. 对每个仍在磁盘上的 raw/indexed Run payload（及有效 retained baseline）分别执行 `xcrun llvm-profdata show --binary-ids`；
 4. 全部成功后执行 `xcrun llvm-profdata merge -sparse`；
 5. 对 merged.profdata 再执行 `llvm-profdata show`；
 6. 使用 manifest 的 `coverage_binary` 执行完整 `xcrun llvm-cov export`。
@@ -93,7 +95,7 @@ DEVELOPER_DIR=/Applications/Xcode263.app/Contents/Developer
 }
 ```
 
-因此 Run 参数顺序不会改变哈希；Run 集合、任一 profraw 内容或 Build manifest 改变都会产生不同哈希。
+因此 Run 参数顺序不会改变哈希；Run 集合、任一 raw/indexed payload 内容或 Build manifest 改变都会产生不同哈希。
 
 ## 输出和原子发布
 
@@ -117,6 +119,8 @@ CLI 先写 `analysis/single-build/.staging/`，逐文件 fsync，最后写 `comp
 命令失败证据保存到 `.failed/<build_id>/.../`，其中明确写入 `status=failed` 和错误信息；失败目录不会出现在成功哈希路径下。
 
 ## summary.json
+
+兼容输出中的 `profraw_count` 统计实际选中的 Run 数，可能包含 indexed Run，不代表来源声明条数。
 
 摘要记录 Cycle/Build identity、三个 Git SHA、coverage binary、manifest/input 哈希、profraw 数量、合并 profdata 的 size/SHA、LLVM export 格式版本、函数/行/region 总量和 warning。
 

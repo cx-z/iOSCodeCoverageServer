@@ -8,6 +8,16 @@ from ioscoverage.analysis.mapping.source_non_executable import non_executable_li
 class NonExecutableTests(unittest.TestCase):
     """Asserts independent syntax examples rather than reproducing classifier patterns."""
 
+    def test_known_gradle_build_configuration_is_outside_app_runtime_scope(self):
+        """Build-script identity is explicit; arbitrary scripts and Kotlin source stay eligible."""
+        for path in ('app/build.gradle', 'settings.gradle', 'library/build.gradle.kts',
+                     'settings.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties'):
+            with self.subTest(path=path):
+                self.assertTrue(is_non_instrumented_file(path))
+        for path in ('business.gradle', 'Script.kts', 'build.gradle.kt', 'Resources/Build.kt', 'gradle/Feature.java'):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_instrumented_file(path))
+
     def test_configuration_and_resource_data_are_excluded(self):
         """New configuration, interface, localization and media data need no Build."""
         for path in ('Info.plist', 'config.JSON', 'Debug.xcconfig', 'App.entitlements', 'PrivacyInfo.xcprivacy',

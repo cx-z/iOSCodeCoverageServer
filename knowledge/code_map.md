@@ -15,8 +15,15 @@
 | Current diff coverage is wrong | `modules/analysis.md` | `ioscoverage/analysis/diff/analyzer.py`, `ioscoverage/analysis/diff/git_diff_parser.py` | `tests/analysis/test_single_build_diff.py` | `docs/single_build_diff_cli.md` |
 | Historical inheritance is wrong | `modules/analysis.md` | `ioscoverage/analysis/cumulative/analyzer.py`, `ioscoverage/analysis/mapping/source_region.py` | `tests/analysis/test_cycle_coverage.py` | `docs/cycle_coverage_cli.md` |
 | Report page/API is wrong | `workflows/coverage_report.md` | `ioscoverage/storage/reports.py`, `ioscoverage/server/http/routes/reports.py`, `ioscoverage/web/` | `tests/web/test_report_ui.py` | `docs/coverage_report_ui.md` |
+| Account login, Session revocation or submitted-Cycle visibility | `modules/server.md`, `modules/storage.md`, `workflows/cycle_creation.md` | `ioscoverage/server/http/routes/accounts.py`, `ioscoverage/server/http/auth.py`, `ioscoverage/storage/accounts.py`, `ioscoverage/storage/cycles.py` | `tests/server/test_multi_user_auth.py`, `tests/storage/test_cycle_submitters.py` | `docs/api.md`, `docs/daily_workflow.md` |
 | Token permission is wrong | `modules/server.md` | `ioscoverage/server/http/auth.py`, `ioscoverage/storage/tokens.py` | `tests/storage/test_tokens.py`, server tests | `docs/api.md` |
 | SQLite/file integrity issue | `modules/storage.md` | `ioscoverage/storage/database.py`, `ioscoverage/storage/schema.py`, `ioscoverage/storage/artifact_files.py`, resource modules | storage assertions in server/analysis tests | `knowledge/invariants.md` |
 | CLI debugging | `modules/tools.md` | `ioscoverage/cli/`, root wrappers | `tests/test_architecture.py`, relevant analyzer tests | `docs/*_cli.md` |
 | Runtime growth or safe cleanup | `workflows/runtime_cleanup.md`, `modules/storage.md`, `modules/analysis.md` | `ioscoverage/lifecycle/manager.py`, `ioscoverage/lifecycle/cleanup.py`, `ioscoverage/storage/retained_evidence.py` | `tests/lifecycle/test_runtime_cleanup_manager.py`, `tests/lifecycle/test_runtime_cleanup.py`, `tests/analysis/test_single_build.py` | `docs/runtime_data_lifecycle.md` |
 | Public repository check fails | `modules/tools.md`, `invariants.md` | `scripts/check_public_repository.py`, `.gitignore` | `tests/test_public_repository_check.py`, `tests/test_architecture.py` | `README.md`, `docs/runtime_deployment.md` |
+
+Android formal same-Build analysis lives in `ioscoverage/analysis/android/`: analyzer
+owns immutable input/dispatch orchestration, toolchain owns installed Java/helper
+identity, lines/source mapping own strict evidence, publication owns completion,
+and build_sources keeps source inspection separate from MR diff. See
+`knowledge/modules/analysis.md` before reading code.

@@ -32,6 +32,15 @@ Downstream diff and cumulative validation continue to verify the immutable Build
 
 ## Retention set
 
+Android/JaCoCo does not participate in LLVM compaction. Any Cycle containing a
+non-iOS/non-LLVM Build (including an unknown engine) is ineligible: APK, analysis
+bundle, source/class/chain indexes, every Run, formal outputs and independent
+`analysis/android-build` completions/source snapshots remain intact. Incomplete
+and pending inputs are retained too. No Android raw exec deletion or compaction
+is authorized by an LLVM retained baseline. Capacity planning must include
+successive immutable results and independent evidence; see the platform Android
+P4 acceptance record for measured host costs and outstanding gates.
+
 The cleanup planner protects:
 
 - SQLite, ProjectRegistry, credentials, logs, and deployment configuration;

@@ -86,6 +86,26 @@ class GitRepository:
         self._validate_source_path(path)
         return self._run(["show", sha + ":" + path]).stdout
 
+    def source_bytes(self, sha: str, path: str) -> bytes:
+        """Reads exact fixed-blob bytes for Android source snapshot identity checks."""
+
+        if not GIT_SHA_PATTERN.fullmatch(sha):
+            raise GitRepositoryError("invalid_git_sha", "commit must be a full SHA")
+        self._validate_source_path(path)
+        return self._run(["show", sha + ":" + path], text_output=False).stdout
+
+    def gitlink_commit(self, sha: str, path: str) -> str:
+        """Resolves one literal fixed-tree gitlink without opening a child worktree."""
+
+        if not GIT_SHA_PATTERN.fullmatch(sha):
+            raise GitRepositoryError("invalid_git_sha", "commit must be a full SHA")
+        self._validate_source_path(path)
+        output = self._run(["--literal-pathspecs", "ls-tree", "-z", sha, "--", path]).stdout
+        fields = output.rstrip("\0").split("\t")
+        if len(fields) != 2 or fields[1] != path or not fields[0].startswith("160000 commit "):
+            raise GitRepositoryError("invalid_gitlink", "fixed tree does not contain the declared gitlink")
+        return fields[0].split()[2]
+
     @staticmethod
     def _validate_source_path(path):
         """Rejects unsafe blob names before fixed source or literal-path diff operations."""
@@ -117,7 +137,7 @@ class GitRepository:
         return status, patch
 
     def _run(
-        self, arguments: List[str], check: bool = True, startup: bool = False
+        self, arguments: List[str], check: bool = True, startup: bool = False, text_output: bool = True
     ) -> subprocess.CompletedProcess:
         """Executes one predefined read-only Git operation without a shell."""
 
@@ -131,7 +151,7 @@ class GitRepository:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                text=text_output,
                 timeout=GIT_COMMAND_TIMEOUT_SECONDS,
                 env=environment,
                 pass_fds=inherited_descriptors,

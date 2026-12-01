@@ -1,0 +1,268 @@
+"""Same-Build Android analysis, fixed diff and immutable production report publication."""
+
+from datetime import datetime,timezone
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import tempfile
+
+from ioscoverage.analysis.command_runner import EvidenceCommandRunner
+from ioscoverage.analysis.diff.git_diff_parser import parse_name_status_z,parse_unified_zero_patch
+from ioscoverage.storage.android_bundle import read_archive,validate_bundle
+from ioscoverage.storage.android_contract import run_matches_build
+from . import toolchain
+from .lines import normalize
+from .build_sources import publish_sources
+from .source_classification import classify,verified_lines
+from .publication import encoded,identity,file_identity,write,publish,reference
+from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
+from ioscoverage.analysis.mapping.file_classification import is_non_instrumented_file
+
+
+class AndroidCycleAnalyzer:
+    """One immutable snapshot owner; independent exec analysis and compiler-proven history."""
+
+    def __init__(self,configuration):
+        self.configuration = configuration
+        self.root = configuration.analysis_root.parent
+
+    def analyze(self,snapshot):
+        """Analyze every Build separately before deriving the current formal report."""
+        from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError
+        from .publication import file_identity
+        try:
+            toolchain.load(self.configuration.database_path.parent.parent)
+        except (OSError,ValueError,KeyError):
+            raise CycleAnalysisOrchestrationError('engine_dispatch','android_analysis_not_available','Android helper installation is unavailable or invalid')
+        cycle = snapshot['cycle']
+        if any((b['platform'],b['coverage_engine']) != ('android','jacoco') for b in snapshot['builds']):
+            raise CycleAnalysisOrchestrationError('engine_dispatch','unsupported_coverage_engine','Mixed Build engines')
+        current = [b for b in snapshot['builds'] if b['artifact_state'] == 'ready' and b['git_sha'] == cycle['head_sha']]
+        selected = max(current,key=lambda b:(b['created_at'],b['id'])) if current else None
+        entries = []
+        for build in sorted(snapshot['builds'],key=lambda b:(b['created_at'],b['id'])):
+            if build['artifact_state'] != 'ready' or not any(r['build_id'] == build['id'] and r['state'] == 'uploaded'
+                    and r['analyzable'] and not r['error_message'] for r in snapshot['runs']):
+                continue
+            result = self._analyze({**snapshot,'cycle':{**cycle,'head_sha':build['git_sha']},'builds':[build]},independent=True)
+            directory = result.output_directory
+            inputs = json.loads((directory/'inputs.json').read_bytes())
+            entries.append(dict(directory=directory,build_id=build['id'],git_sha=build['git_sha'],
+                                input_sha=result.orchestration_input_sha256,
+                                completion_sha=file_identity(directory/'complete.json')['sha256'],
+                                manifest=json.loads(build['manifest_json'])))
+        if selected is None:
+            raise CycleAnalysisOrchestrationError('build_selection','current_build_not_found','No ready current Android Build')
+        manifest = json.loads(selected['manifest_json'])
+        history = [e for e in entries if e['build_id'] != selected['id'] and all(e['manifest'][k] == manifest[k]
+                   for k in ('variant','application_id','process_scope','scope_policy','jacoco_version'))]
+        return self._analyze(snapshot,historical=history)
+
+    def _analyze(self,snapshot,historical=(),independent=False):
+        from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError,CycleAnalysisOrchestrationResult
+        cycle = snapshot["cycle"]
+        try:
+            java,home,engine = toolchain.load(self.configuration.database_path.parent.parent)
+        except (OSError,ValueError,KeyError):
+            raise CycleAnalysisOrchestrationError("engine_dispatch","android_analysis_not_available","Android helper installation is unavailable or invalid")
+        candidates = [b for b in snapshot["builds"] if b["artifact_state"] == "ready" and b["git_sha"] == cycle["head_sha"]]
+        if not candidates:
+            raise CycleAnalysisOrchestrationError("build_selection","current_build_not_found","No ready current Android Build")
+        if any((b["platform"],b["coverage_engine"]) != ("android","jacoco") for b in snapshot["builds"]):
+            raise CycleAnalysisOrchestrationError("engine_dispatch","unsupported_coverage_engine","Cycle has mixed or unsupported Build engines")
+        build = max(candidates,key=lambda b:(b["created_at"],b["id"]))
+        runs = [r for r in snapshot["runs"] if r["build_id"] == build["id"] and r["cycle_id"] == cycle["id"]
+                and r["state"] == "uploaded" and r["analyzable"] and not r["error_message"]]
+        if not runs:
+            raise CycleAnalysisOrchestrationError("build_selection","current_build_has_no_analyzable_runs","Current Android Build has no uploaded Runs")
+        staging = Path(tempfile.mkdtemp(prefix="android-",dir=self._staging_root()))
+        try:
+            manifest = json.loads(build["manifest_json"])
+            if identity(manifest) != build["manifest_sha256"] or manifest["build_id"] != build["id"] or manifest["cycle_id"] != cycle["id"]:
+                raise ValueError("Build manifest identity differs")
+            base = self.configuration.data_dir / "cycles" / cycle["id"]
+            build_dir = base / "builds" / build["id"]
+            self._exact_json(build_dir / "manifest.json",manifest)
+            artifacts = {role:build_dir / "artifacts" / descriptor["filename"] for role,descriptor in manifest["artifacts"].items()}
+            for role,path in artifacts.items():
+                if file_identity(path) != {k:manifest["artifacts"][role][k] for k in ("size","sha256")}:
+                    raise ValueError("registered artifact bytes differ")
+            repository = self.configuration.project_repository(cycle["project"])
+            validate_bundle(artifacts,manifest,repository,2*1024**3)
+            bundle = read_archive(artifacts["analysis_bundle"],2*1024**3)
+            run_inputs,profiles = [],[]
+            for run in sorted(runs,key=lambda r:r["id"]):
+                metadata = json.loads(run["metadata_json"])
+                if identity(metadata) != run["metadata_sha256"] or not run_matches_build(metadata,manifest):
+                    raise ValueError("Run metadata differs from Build")
+                directory = base / "runs" / run["id"]
+                self._exact_json(directory / "metadata.json",metadata)
+                payload = directory / "payload.exec"
+                if file_identity(payload) != dict(size=run["payload_size"],sha256=run["payload_sha256"]):
+                    raise ValueError("Run payload changed")
+                profiles.append(str(payload))
+                run_inputs.append({k:run[k] for k in ("id","build_id","cycle_id","metadata_sha256","payload_size","payload_sha256")})
+            inputs = dict(engine=engine,build_id=build["id"],cycle_id=cycle["id"],manifest_sha256=build["manifest_sha256"],
+                          git_sha=manifest["git_sha"],target_sha_at_build=manifest["target_sha_at_build"],merge_base_sha=manifest["merge_base_sha"],runs=run_inputs)
+            from .structure import POLICY
+            inputs['history_policy'] = POLICY
+            inputs['independent'] = independent
+            inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
+            result_sha = identity(inputs)
+            final_cycle = (self.root / 'android-build' / cycle['id'] / build['id'] / result_sha if independent else
+                           self.root / "cycle-coverage" / cycle["id"] / build["id"] / result_sha)
+            final_orchestration = self.root / "cycle-latest" / cycle["id"] / result_sha
+            if independent and final_cycle.exists():
+                from ioscoverage.storage.reports import CoverageReportStore
+                CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                return CycleAnalysisOrchestrationResult(result_sha,final_cycle,json.loads((final_cycle/'summary.json').read_bytes()),True)
+            if not independent and final_orchestration.exists():
+                from ioscoverage.storage.reports import CoverageReportStore
+                store = CoverageReportStore(self.root,None)
+                store._validate_result_directory(final_orchestration,"complete.json","orchestration_input_sha256",result_sha)
+                store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                summary = json.loads((final_orchestration / "summary.json").read_bytes())
+                return CycleAnalysisOrchestrationResult(result_sha,final_orchestration,summary,True)
+            if final_cycle.exists():
+                from ioscoverage.storage.reports import CoverageReportStore
+                CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                if json.loads((final_cycle / "inputs.json").read_bytes()) != inputs:
+                    raise ValueError("published Android input identity differs")
+                summary = json.loads((final_cycle / "summary.json").read_bytes())
+                return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
+            originals = staging / "originals"
+            originals.mkdir()
+            class_index = json.loads(bundle["class-index.json"])["classes"]
+            for item in class_index:
+                # Archive validation already proved each internal class identity.
+                path = originals / (hashlib.sha256(item["name"].encode()).hexdigest() + ".class")
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(bundle[item["archive_path"]])
+            chain = json.loads(bundle["build-chain.json"])
+            selection = staging / 'analysis-classes.txt'
+            selection.write_text('\n'.join(sorted(c['name'] for c in class_index
+                if c['source_status'] in ('bound','inline/no_source') and c['name'] not in chain['instrumentation_exclusions']))+'\n')
+            runner = EvidenceCommandRunner(staging,self.configuration.developer_dir)
+            completed = runner.run("jacoco",[str(java),"-Xmx512m","-XX:ActiveProcessorCount=2","-cp",str(home / "lib/*"),
+                "platform.coverage.SameBuildReport",str(originals),str(staging / "engine"),'--analysis-classes',str(selection),*profiles],timeout_seconds=120)
+            if completed.returncode != 0:
+                raise CycleAnalysisOrchestrationError("android_helper","android_helper_failed","JaCoCo helper failed or timed out")
+            evidence = normalize(bundle,(staging / "engine/method-lines.tsv").read_text(),
+                                 (staging / "engine/class-metadata.tsv").read_text(),chain["instrumentation_exclusions"])
+            classification = classify(bundle,staging/'engine',evidence,chain['instrumentation_exclusions'])
+            write(staging/'source-classification.json',classification)
+            exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
+            shutil.rmtree(originals)
+            write(staging / "inputs.json",inputs)
+            write(staging / "commands.json",runner.records)
+            for name in ('source-index.json','class-index.json','build-chain.json'):
+                write(staging / name,json.loads(bundle[name]))
+            write(staging / "line-evidence.json",dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
+                instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
+            from .history import inherit,publish_snapshots
+            publish_snapshots(staging,bundle)
+            formal_evidence = inherit(bundle,evidence,staging/'engine/method-structure.tsv',historical,
+                (staging/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
+            write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
+            lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
+            completed_at = datetime.now(timezone.utc).isoformat()
+            summary = dict(status="complete",coverage_engine="jacoco",platform="android",cycle_id=cycle["id"],current_build_id=build["id"],
+                cycle_input_set_sha256=result_sha,completed_at=completed_at,lines=counts,per_file=per_file,
+                changed_line_coverage_percent=(100*counts["covered"]/counts["measurable"] if counts["measurable"] else None))
+            summary['variant'] = manifest['variant']
+            summary['build_source_files'] = publish_sources(staging,bundle,formal_evidence,exclusions)
+            write(staging / "summary.json",summary)
+            write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
+            publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
+            if independent:
+                return CycleAnalysisOrchestrationResult(result_sha,final_cycle,summary,False)
+            staging = Path(tempfile.mkdtemp(prefix="android-orchestration-",dir=self._staging_root()))
+            return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
+        except CycleAnalysisOrchestrationError:
+            raise
+        except Exception as error:
+            raise CycleAnalysisOrchestrationError("android_analysis","android_input_or_mapping_invalid","Android immutable input, source mapping or publication failed") from error
+        finally:
+            # Retain unpublished failure evidence and every original input.
+            if staging.exists():
+                failure = self.root / ".failed"
+                failure.mkdir(exist_ok=True)
+                staging.rename(failure / staging.name)
+
+    def _finish(self,staging,cycle_directory,orchestration_directory,summary,result_sha):
+        """Complete a verified Cycle publication, including post-rename crash recovery."""
+        from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationResult
+        inputs = json.loads((cycle_directory / "inputs.json").read_bytes())
+        orchestration = dict(status="complete",coverage_engine="jacoco",current_build_id=summary["current_build_id"],cycle_id=summary["cycle_id"],
+            orchestration_input_sha256=result_sha,cycle_input_set_sha256=result_sha,cumulative_summary=summary,completed_at=summary["completed_at"])
+        write(staging / "manifest.json",dict(coverage_engine="jacoco",inputs=inputs))
+        write(staging / "summary.json",orchestration)
+        write(staging / "results.json",dict(single_build_results=[],current_diff_result=None,
+            cycle_coverage_result=reference(cycle_directory,"cycle_input_set_sha256",result_sha)))
+        publish(staging,orchestration_directory,"orchestration_input_sha256",result_sha)
+        return CycleAnalysisOrchestrationResult(result_sha,orchestration_directory,orchestration,False)
+
+    def _staging_root(self):
+        root = self.root / ".staging"
+        root.mkdir(parents=True,exist_ok=True)
+        return root
+
+    def _exact_json(self,path,document):
+        if path.is_symlink() or path.read_bytes() != encoded(document)+b"\n":
+            raise ValueError("stored JSON bytes differ")
+
+    def _diff(self,repository,manifest,bundle,evidence,input_sha,compiled_exclusions=None):
+        status,patch = repository.diff_text(manifest["merge_base_sha"],manifest["git_sha"])
+        files = parse_unified_zero_patch(patch,parse_name_status_z(status))
+        sources = json.loads(bundle["source-index.json"])
+        main_roots = {r["source_root_id"] for r in sources["roots"] if r["kind"] == "main"}
+        compiled = {}
+        for (root,path,number),reason in (compiled_exclusions or {}).items():
+            if root in main_roots:
+                if (path,number) in compiled:
+                    raise ValueError('ambiguous main source classification')
+                compiled[path,number] = reason
+        main = {}
+        for item in evidence:
+            if item["source_root_id"] in main_roots:
+                key = item["path"],item["line"]
+                if key in main:
+                    raise ValueError("ambiguous main source evidence")
+                main[key] = item
+        lines,per_file = [],[]
+        total = dict(changed_new_side=0,measurable=0,covered=0,uncovered=0,not_measurable=0,unknown=0,deleted_excluded=0,covered_with_inherited_evidence=0)
+        for file in files:
+            counts = {key:0 for key in total}
+            counts["deleted_excluded"] = file.deleted_excluded
+            path = file.new_path or file.old_path
+            # Gitlinks remain their one actual MR row; they never expand child source.
+            gitlink = None
+            if file.changed_new_lines:
+                try:
+                    gitlink = repository.gitlink_commit(manifest["git_sha"],path)
+                except Exception:
+                    pass
+            text = (["Subproject commit " + gitlink] if gitlink else repository.source(manifest["git_sha"],path).splitlines()) if file.changed_new_lines else []
+            excluded = non_executable_lines(path,'\n'.join(text))
+            non_instrumented = is_non_instrumented_file(path)
+            for number in file.changed_new_lines:
+                if not 1 <= number <= len(text):
+                    raise ValueError("diff coordinate outside fixed source")
+                item = main.get((path,number))
+                exclusion = ('gitlink' if gitlink else 'non_instrumented_file_type' if non_instrumented else excluded.get(number) or compiled.get((path,number)))
+                state = item["state"] if item else "not_measurable" if exclusion else "unknown"
+                counts["changed_new_side"] += 1
+                counts[state] += 1
+                if item and item.get('historical_evidence'):
+                    counts['covered_with_inherited_evidence'] += 1
+                if state in ("covered","uncovered"):
+                    counts["measurable"] += 1
+                lines.append(dict(coverage_engine="jacoco",repo_relative_path=path,new_line_number=number,
+                    source_text=text[number-1],source_text_sha256=hashlib.sha256(text[number-1].encode()).hexdigest(),
+                    state=state,reason="compiler_proven_history" if item and item.get("historical_evidence") else "all_instructions_hit" if state == "covered" else "missed_instructions" if item else exclusion or "no_measurable_mapping",
+                    regions=[],instruction_evidence=item,build_id=manifest["build_id"],input_set_sha256=input_sha,git_sha=manifest["git_sha"]))
+            per_file.append(dict(repo_relative_path=path,git_status=file.status,**counts))
+            for key in total:
+                total[key] += counts[key]
+        return lines,total,per_file

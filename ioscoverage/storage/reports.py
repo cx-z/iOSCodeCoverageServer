@@ -56,6 +56,7 @@ class CoverageReportStore:
             )
         return {
             "schema_version": 1,
+            **({"coverage_engine": "jacoco", "platform": "android", "build_source_files":summary.get('build_source_files',[]),"variant":summary.get("variant"),"line_policy":"all_measurable_instructions"} if summary.get("coverage_engine") == "jacoco" else {}),
             "cycle_id": report["cycle_id"],
             "generation": report["generation"],
             "status": "complete",
@@ -94,12 +95,16 @@ class CoverageReportStore:
         for line in loaded["changed_lines"]:
             file_id = hashlib.sha256(line["repo_relative_path"].encode("utf-8")).hexdigest()
             details[file_id]["lines"].append(self._line_document(line))
-        return {"files": loaded["files"], "summary": expected["summary"], "details": details}
+        return {"files": loaded["files"], "summary": expected["summary"], "details": details,
+                **loaded.get("android_evidence", {})}
 
     def get_mr_evidence_references(self, cycle_id, report):
         """Returns independent evidence not already incorporated by the formal report."""
 
         cycle_id = self._normalize_uuid(cycle_id)
+        if report.get('coverage_engine') == 'jacoco':
+            from ioscoverage.storage.android_evidence import references
+            return references(self.analysis_root,cycle_id)
         store = BuildEvidenceStore(self.analysis_root)
         try:
             references = store.references(cycle_id)
@@ -144,6 +149,16 @@ class CoverageReportStore:
         """
 
         cycle_id = self._normalize_uuid(cycle_id)
+        if report.get("coverage_engine") == "jacoco":
+            from ioscoverage.storage.android_evidence import load
+            evidence = []
+            for reference in independent_references:
+                try:
+                    evidence.append(load(self,cycle_id,reference))
+                except (CoverageReportError,OSError,ValueError,KeyError,TypeError):
+                    evidence.append(dict(build_id=reference.get('build_id'),input_set_sha256=reference.get('input_set_sha256'),
+                                         payload=None,error='evidence_unavailable'))
+            return evidence
         orchestration_sha = report.get("orchestration_input_sha256")
         if not self._is_sha256(orchestration_sha):
             raise CoverageReportError("report_identity_mismatch", "Report evidence identity is invalid")
@@ -205,6 +220,15 @@ class CoverageReportStore:
             (item for item in report["files"] if item["file_id"] == file_id), None
         )
         if selected is None:
+            if report['summary'].get('coverage_engine') == 'jacoco':
+                selected = next((item for item in report['summary'].get('build_source_files',[]) if item.get('file_id') == file_id),None)
+                if selected is not None:
+                    directory = self.cycle_coverage_root / cycle_id / report['current_build_id'] / report['cycle_input_set_sha256']
+                    document = self._load_json(directory / 'build-source-files' / (file_id+'.json'))
+                    if document.get('file') != selected or not isinstance(document.get('lines'),list):
+                        raise CoverageReportError('report_identity_mismatch','Build source identity differs')
+                    return dict(schema_version=1,cycle_id=cycle_id,generation=report['generation'],coverage_engine='jacoco',
+                        current_build_id=report['current_build_id'],file=selected,lines=[self._line_document(line) for line in document['lines']])
             raise CoverageReportError("report_file_not_found", "report file was not found")
         path = selected["repo_relative_path"]
         changed_lines = [
@@ -305,7 +329,7 @@ class CoverageReportStore:
         if not isinstance(declared_directory, str) or Path(declared_directory).resolve() != cycle_dir:
             raise CoverageReportError("report_path_invalid", "Cycle result path is invalid")
         self._validate_reference(cycle_reference, cycle_dir)
-        self._validate_result_directory(
+        completion = self._validate_result_directory(
             cycle_dir, "complete.json", "cycle_input_set_sha256", cycle_input_sha
         )
 
@@ -334,7 +358,7 @@ class CoverageReportStore:
                 "report_format_unsupported", "Changed-line data is invalid"
             ) from error
         files = self._file_documents(summary, changed_lines)
-        return {
+        result = {
             "cycle_id": cycle_id,
             "generation": generation,
             "updated_at": published_at,
@@ -345,6 +369,16 @@ class CoverageReportStore:
             "files": files,
             "changed_lines": changed_lines,
         }
+        if summary.get('coverage_engine') == 'jacoco':
+            from ioscoverage.storage.android_evidence import main_source_bindings
+            try:
+                result['android_evidence'] = dict(
+                    source_bindings=main_source_bindings(self._load_json(cycle_dir / 'source-index.json')),
+                    evidence_identity=dict(input_set_sha256=cycle_input_sha,
+                        export_sha256=completion['outputs']['line-evidence.json']['sha256']))
+            except (ValueError, KeyError, TypeError) as error:
+                raise CoverageReportError('report_result_invalid', 'Android report evidence is invalid') from error
+        return result
 
     def _file_documents(
         self, summary: Mapping[str, object], changed_lines: List[object]
@@ -387,6 +421,17 @@ class CoverageReportStore:
 
         if not isinstance(item, dict):
             raise CoverageReportError("report_format_unsupported", "Changed-line item is invalid")
+        if item.get("coverage_engine") == "jacoco":
+            return {
+                "new_line_number": item.get("new_line_number"),
+                "source_text": item.get("source_text"),
+                "source_text_sha256": item.get("source_text_sha256"),
+                "state": item.get("state"), "reason": item.get("reason"),
+                "coverage_source": (("mixed" if (item.get('instruction_evidence') or {}).get('covered',0) > 0 else "historical_inheritance")
+                                    if (item.get('instruction_evidence') or {}).get('historical_evidence') else "current_build") if item.get("state") == "covered" else "none",
+                "coverage_engine": "jacoco", "regions": [],
+                "instruction_evidence": item.get("instruction_evidence"),
+            }
         regions = item.get("regions")
         if not isinstance(regions, list):
             regions = []
@@ -453,8 +498,8 @@ class CoverageReportStore:
         completion_name: str,
         identity_field: str,
         identity_value: str,
-    ) -> None:
-        """Verifies every completion-declared file before serving report bytes."""
+    ) -> Dict[str, object]:
+        """Verifies every declared output and returns the checked completion manifest."""
 
         if not directory.is_dir() or directory.is_symlink():
             raise CoverageReportError("report_not_available", "Coverage result is missing")
@@ -480,6 +525,7 @@ class CoverageReportStore:
             size, digest = self._file_identity(directory / safe)
             if size != descriptor.get("size") or digest != descriptor.get("sha256"):
                 raise CoverageReportError("report_completion_invalid", "Coverage output changed")
+        return completion
 
     def _validate_reference(self, reference: Mapping[str, object], directory: Path, completion_name: str = "complete.json") -> None:
         """Checks the orchestration pointer to the cumulative completion and summary."""

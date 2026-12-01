@@ -26,7 +26,9 @@ function page() {
       replaceChildren(...items) { this.children = items; },
       addEventListener(name, handler) { this.handlers[name] = handler; }};
   }
-  const document = {createElement:element, getElementById(id) {
+  const heading = element();
+  const document = {createElement:element, title:'iOS Coverage Report',
+    querySelector(selector) { return selector === 'h1' ? heading : null; }, getElementById(id) {
     if (!elements.has(id)) elements.set(id, element());
     return elements.get(id);
   }};
@@ -42,7 +44,7 @@ function page() {
     pending.splice(index, 1)[0].resolve({ok:status === 200, status, json:async()=>payload});
     await tick();
   }
-  return {context, calls, pending, reply, tick, el:id=>document.getElementById(id),
+  return {context, calls, pending, reply, tick, heading, document, el:id=>document.getElementById(id),
     run:script=>vm.runInContext(script, context)};
 }
 
@@ -53,6 +55,8 @@ test('latest MR counts and source are separate from formal build percentage', as
   assert.equal(p.el('percent').textContent, '—');
   assert.match(p.el('report-meta').textContent, /new-comm/);
   assert.match(p.el('build-report-meta').textContent, /old-build.*99.83%/);
+  assert.equal(p.heading.textContent, 'iOS 变更行覆盖报告');
+  assert.equal(p.document.title, 'iOS Coverage Report');
   const loading = p.run("loadFile('" + 'f'.repeat(64) + "')");
   assert.match(p.pending[0].path, /page_version=123&presentation_id=a{64}&file_id=f{64}/);
   await p.reply(detail(s)); await loading;
@@ -60,6 +64,26 @@ test('latest MR counts and source are separate from formal build percentage', as
   p.el('only-uncovered').checked = true;
   p.el('only-uncovered').handlers.change();
   assert.match(p.el('file-list').children[0].textContent, /没有符合/);
+});
+
+test('Android labels and root-isolated Build sources retain their own detail endpoint', async () => {
+  const p = page(); await p.tick(); const s = snapshot();
+  const file = {file_id:'e'.repeat(64), repo_relative_path:'Guide.md', source_root_id:'embedded-library',
+    kind:'build_source', covered:1, uncovered:0, not_measurable:0, unknown:0};
+  Object.assign(s.report, {coverage_engine:'jacoco', variant:'primaryDebug', build_source_files:[file]});
+  await p.reply(s);
+  assert.equal(p.heading.textContent, 'Android 变更行覆盖报告');
+  assert.equal(p.document.title, 'Android Coverage Report');
+  assert.match(p.el('build-report-meta').textContent, /Android \/ JaCoCo.*primaryDebug.*partial 保红/);
+  assert.equal(p.el('file-list').children.length, 2);
+  assert.match(p.el('file-list').children[1].children[0].textContent, /完整 Build 源码（非 MR）.*embedded-library/);
+  const loading = p.run(`loadFile('${file.file_id}')`);
+  assert.equal(p.pending[0].path, `/api/v1/cycles/cycle/report/files/${file.file_id}`);
+  await p.reply({cycle_id:'cycle', generation:7, file,
+    lines:[{new_line_number:1, state:'covered', coverage_source:'current_build', source_text:'library source'}]});
+  await loading;
+  assert.equal(p.el('detail').children[0].children[3].textContent, 'library source');
+  assert.equal(p.el('not-measurable').textContent, 1);
 });
 
 test('updated MR displays its own coverage ratio and retains the formal Build percentage', async () => {

@@ -10,6 +10,8 @@ REQUIRED_ARTIFACT_FIELDS = ("main_executable", "dsym")
 OPTIONAL_ARTIFACT_FIELDS = ("debug_dylib",)
 ARTIFACT_FIELDS = REQUIRED_ARTIFACT_FIELDS + OPTIONAL_ARTIFACT_FIELDS
 ARTIFACT_STORAGE_NAMES = {
+    "apk": "app.apk",
+    "analysis_bundle": "analysis_bundle.zip",
     "main_executable": "main_executable.bin",
     "debug_dylib": "debug_dylib.bin",
     "dsym": "dsym.zip",

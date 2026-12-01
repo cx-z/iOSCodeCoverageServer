@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Assemble dependencies, own HTTP/scheduler lifecycle, match stable routes, resolve immutable principals from Bearer or HttpOnly Session credentials, enforce role/scope with an optional anonymous read-only bypass for the fixed extension report/resolver routes, parse bounded requests, convert domain errors, and write structured diagnostics.
+Assemble dependencies, own HTTP/scheduler lifecycle, match stable routes, resolve immutable principals from Bearer or HttpOnly Session credentials, enforce role/scope with an optional anonymous read-only bypass for fixed report, Cycle MR-presentation and extension resolver routes, parse bounded requests, convert domain errors, and write structured diagnostics.
 
 ## Non-responsibility
 
@@ -35,3 +35,8 @@ SIGTERM and Control-C are deferred throughout construction and teardown. Startup
 ## Common changes and tests
 
 Change routing only in `router.py`; page Session decisions in `routes/pages.py`; resource protocol conversion in the matching route file; principal resolution, Session same-origin checks, and anonymous-read bypass in `auth.py`; parsing/limits in request/multipart; lifecycle in server/bootstrap. Browser writes use Session plus exact Origin/Host. The MR resolver owns cross-read status precedence but delegates GitLab, SQLite, state, report integrity, and Build reads to their existing owners. Run `tests/server/`, `tests/web/`, and `tests/test_architecture.py`.
+
+Android report/file reads preserve the existing fixed read-only policy: authenticated
+packaging/run_upload principals are accepted by explicit user decision. Do not
+infer a new read denial from their restricted write scope. Installed Android
+analysis capability is reported only after operator helper SHA/source validation.

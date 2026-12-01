@@ -27,11 +27,16 @@ class FakeProjectRegistry:
     def __init__(self, repository, project="ExampleApp", bundle_ids=("com.example.coverage",)):
         self._repository = repository
         self._definition = SimpleNamespace(
+            platform="ios", coverage_engine="llvm",
             project=project,
             display_name=project,
             gitlab=SimpleNamespace(host="git.example.test", project_path="mobile/" + project),
             allowed_bundle_ids=tuple(bundle_ids),
         )
+
+    @property
+    def projects(self):
+        return (self._definition,)
 
     def require(self, project):
         if project != self._definition.project:

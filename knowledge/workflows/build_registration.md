@@ -14,3 +14,7 @@ Repair normalizes only the synchronization arguments to lowercase, as storage al
 Tests: `tests/server/test_api_contracts.py`, `tests/server/test_automatic_analysis.py`. Contract: `docs/api.md`.
 
 coveragectl normally receives a known `cycle_id` plus packaging Token. That scope can GET/PATCH the known Cycle and POST/GET Build only; it cannot enumerate/create Cycles, manage accounts, retry analysis, or trigger cleanup. `--mr-url` remains only for an explicit operator compatibility credential.
+
+Android schema 2 dispatches after Cycle.project validation to fixed apk/analysis_bundle roles, not Xcode. Binary APK package/version, fixed metadata, DEX inventory/probe class IDs, compiler/archive/source snapshots and Git/gitlink identities are checked before the existing atomic publication. D8 synthetic classes require explicit origin inventory; arbitrary exclusions are not accepted. Pending promotion rechecks schema/platform/app/variant/runtime identities; mismatches retain evidence. Production bundle schema and trusted-builder boundary: `docs/android_protocol.md`.
+
+Android crash recovery verifies the complete existing orphan against the newly validated staging input before inserting metadata; conflicts are preserved. DEX binding uses actual getProbes call arguments rather than a scanned long constant. Pinned AGP COPY rules require exact instrumentation_exclusions; executable missing instrumentation fails. The signed-real-APK verifier is android_sdk/verification/verify_p1_server.py (test-only, temporary runtime).

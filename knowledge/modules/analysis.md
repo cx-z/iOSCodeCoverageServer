@@ -14,7 +14,10 @@ No HTTP parsing, Run upload, schema migration, Token handling, Git checkout/work
 - `diff/analyzer.py`: `SingleBuildDiffAnalyzer`; `diff/git_diff_parser.py`: NUL status and zero-context patch parsing. Both diff and cumulative analysis apply the shared `file_classification.is_non_instrumented_file` and `source_non_executable.non_executable_lines` rules to complete fixed-head blobs before compiler-region decisions. Proven exclusions have empty region evidence and never enter summary/file denominators; executable hit/inheritance rules are unchanged. Exclusion changes version diff, cumulative and orchestration identities together; old results require reanalysis rather than in-place mutation.
 - `cumulative/analyzer.py`: `CycleCoverageAnalyzer` and historical hit selection. Calculation and summary counting still use full in-memory region decisions. Only publication passes lines through `storage/cumulative_lines.py`: cumulative-line schema 2 replaces inline decisions with indices into the already unique, deterministically sorted `mapping-evidence.json` region table. Evidence is stored once across those two files; mapping evidence, summaries, manifests and completion markers retain schema 1. Cumulative and orchestration analyzer versions participate in input identities, so the new representation publishes to a new immutable directory rather than rewriting a prior result. Report reading supports both line schemas; fixed denominators, inheritance and profile handling are unchanged.
 - `mapping/coverage_export.py`: llvm-cov region normalization.
+- The shared explicit configuration-name policy includes Gradle build/settings scripts (Groovy/Kotlin DSL) and Gradle/wrapper properties, outside the APK/native runtime scope. It does not exclude arbitrary `.gradle`/`.kts` source or a directory by name. Changing this shared exclusion advances diff/Cycle/orchestration and MR identities; existing results remain immutable.
+- `mapping/jvm_source_non_executable.py`: Java/Kotlin-only trivia and complete package/import proof, shared by Android formal diff, full Build sources and both MR projection paths. It owns request-local nested comment/string/template frames, keeps literal payload eligible, and conservatively declines Java Unicode-escape files. Its narrow expression-free declaration/delimiter candidates authorize nothing alone. `android/source_classification.py` owns the completion-bound sidecar: exact source/root/module identities, streamed original line inventory and actual JaCoCo method counters must prove classification complete; missing positive-method line tables or excluded/unresolved classes veto compiled exclusions. Measured evidence wins, including partial red. MR compiled gray requires the selected current Build and exact whole source, never historical text-only inheritance. Android engine identities include classifier sources; MR cache is versioned separately. Native declaration classification continues to use its own lexer.
 - `mapping/source_region.py`: exact Git line/range inheritance evidence for formal reports.
+- `mapping/jvm_source_non_executable.py.declared_package`: build-tool lexical package ownership over frozen compiler inputs; directory names never override declarations. Java ownership first performs JLS 3.3 Unicode translation (eligible backslashes, repeated `u`, non-recursive results), then lexes logical CR/LF lines. Malformed eligible escapes supply no ownership proof. This translated input is confined to package ownership: physical-line exclusions and compiler classification still reject original Java escape-bearing files, preserving their original coordinates. Other unsupported or ambiguous declarations supply no ownership proof.
 - `mr_presentation.py`, `mapping/mr_lines.py`: read-only current-MR display mapping, separate from formal region inheritance. Its MR/file summaries compute the display ratio `covered / (covered + uncovered)`, excluding unknown and non-measurable lines; zero denominators return null. The Cycle-only no-report view calls the same projector with an empty evidence set for source/diff rendering without a percentage, compiled denominator or positive hit. See `workflows/coverage_report.md`.
 - `mapping/source_comments.py`: one fixed-source lexer with physical-line projection. C phase-two backslash/newline splicing precedes token recognition; numeric tokens protect C++ digit separators and raw literal payload cannot acquire a closing delimiter from a splice. Incremental expression context consumes Swift operators using the language-reference Unicode head/continuation ranges and dot-operator grammar, including comment-separated whitespace and try/await prefixes, without rescanning physical-line prefixes. Extended regex literals retain regex backslash escaping independently of delimiter hashes; raw strings retain their separate escaping rules. `mapping/source_non_executable.py` requires a complete declaration row, owns selector/accessor/continuation context, and distinguishes type definitions from C++ object construction. VLA bounds, mixed declaration/statements, unary casts, initializer closures and executable defaults remain eligible. C code rows participating in line splicing retain evidence-based decisions unless comment, blank or directive proof applies; a physical declaration fragment cannot prove the joined expression non-executable. Multiline selectors, associated-value types, balanced generic return types and enum raw literal spellings are supported. C array-bound expressions are checked across physical rows before declaration continuation proof. A Swift property may own its next-line accessor brace only without an initializer. The property body chooses an explicit accessor list or an implicit getter at its first body content; once execution starts it cannot regain accessor-list ownership. Preprocessor directive rows, including all physical continuations, are shared between the C array prepass and declaration classifier, so macro replacement brackets never own later C syntax. Formal diff/Cycle analysis and both mapped and strict MR snapshots use these exclusions; source-only projections preserve the same decisions without fabricating a percentage.
 - `mapping/file_classification.py`: shared formal-report and MR data classification for documents, project/dependency metadata, plist/JSON/xcconfig/privacy/entitlement configuration, localization, interface/data-model resources and common image/font/audio/video/data formats. Model `contents` is recognized only inside `.xcdatamodel`/`.xcmappingmodel`; executable files are not excluded by a Resources/bundle/catalog directory name. The code owns the complete case-insensitive suffix and exact-name lists. Unknown types still require existing coverage evidence.
@@ -47,3 +50,84 @@ Tests are under `tests/analysis/`, with scheduler integration under `tests/serve
 Run payload lookup is shared through `storage.profile_format`: raw uses `payload.profraw`, indexed uses `payload.profdata`. Orchestrator preflight and SingleBuildAnalyzer validate each actual Run and pass same-Build raw/indexed inputs plus a compatible retained baseline to the existing LLVM merge. Input identities still bind metadata SHA (including aggregation), payload SHA/size and actual Run IDs. Provenance overlap is allowed; no source dedupe, cross-Build merge, denominator or historical inheritance change is introduced.
 
 Legacy summary/category names such as `profraw_count` continue to count actual Run input objects, including indexed objects; they never expand the aggregation source count into server Runs.
+
+## Android same-Build analysis
+
+`analysis/android/analyzer.py` is selected only by trusted android/jacoco project
+identity. Operator-owned runtime configuration and helper installation validation
+live in `toolchain.py`; absent/invalid installation preserves the explicit
+analysis-not-available failure. Java shares the production worker process group,
+lock lease and audited command runner. It validates all exec entries, merges only
+the selected Build's Runs, and publishes completion-protected Cycle/orchestration
+results. `lines.py` aggregates fixed root/path/line contributors; raw SMAP aliases
+are checked through `storage/android_source_mapping.py` and bounded immutable
+SMAP intervals. Engine/policy/parser/tool identities participate in input identity.
+
+The shared `jacoco-0.8.16-asm-bounds-v1` profile is an explicitly derived core:
+`android_sdk/helper/engine-profile.json` pins upstream/writer/derived SHA values.
+Only ASM's finite per-method computation budget changes. `verify_helper` checks
+the source inventory, dependency allowlist, exact derived bytes, marker and
+upstream lineage outside the runtime classpath; the build producer shares this
+gate. AGP native instrumentation and server helper use the same profile, while
+the device runtime remains upstream. Profile/installation identities enter new
+Build proof and immutable result identity; existing results are not rewritten.
+
+Full Build source inspection (`build_sources.py`) is separate from the fixed main
+Git diff. ReportStore reads engine-tagged instruction evidence rather than LLVM
+regions. Generated snapshots, nested Git roots, external resource classes and
+local AAR jars retain explicit origins; protocol details are in
+`docs/android_protocol.md`. Cross-Build inheritance/MR history are under P3 development; current proof boundaries appear below.
+Non-LLVM Cycle cleanup retention remains conservative; no Android raw compaction
+or production deployment is implied.
+
+### Android compiler history
+
+The Android owner first publishes each analyzable Build independently under
+`android-build/<cycle>/<build>/<input>`, with completion/output integrity and exact
+retained source snapshots. Formal derivation keeps current instruction counters
+and denominators and records historical resolutions separately. The locked helper
+emits typed symbolic operands, stack/reaching-value dependencies, reachable nodes
+and labeled normal/ordered-exception edges. `structure.py` and `flow_proof.py`
+compare complete unchanged methods or source-bound dependency/control slices.
+Pure unrelated assignments are excluded only through the reaching-value proof;
+branches, heap/call effects, dependencies and relevant exception paths remain.
+Source coordinates normalize through shared `origins.py`, including exact SMAP
+bindings. Unreadable/external origins do not become source proof; compiler-only
+no-line/FakeKt scaffolding stays a distinct typed identity and cannot create a
+report line. `correspondence.py` and `renames.py` map fixed sources directly,
+requiring exact root/module identity and unique main-Git rename provenance.
+
+Graph evidence is bounded per method; unsupported/over-budget graphs are recorded
+explicitly and cannot authorize fragment inheritance. Policy `android-method-graph/3`,
+helper/dependency/source digests and every consulted mapping enter new result
+identities. Old reports are never rewritten. The extra ASM analysis dependency is
+helper-only; AGP instrumentation retains its existing four pinned Jar inputs.
+
+Historical method-structure decoding streams immutable evidence files rather than
+materializing full text and split-line copies. The decoder also accepts text for
+small fixtures; both paths preserve identical operand/graph validation and proof
+semantics. Decoded graphs remain owned by one analysis invocation.
+Each `SourceCorrespondence` also owns its lazy source mappings and cached digest.
+The first lookup of a new source pair invalidates the digest; repeated line proofs
+reuse the same immutable mapping snapshot hash. No cache is shared across workers
+or Build comparisons, and the serialized digest inputs remain unchanged.
+
+Its frozen-source `git diff --no-index` explicitly disables color, external diff
+and text conversion. User Git display configuration cannot change the patch bytes
+consumed by the formal source-correspondence parser.
+
+`storage/android_evidence.py` reads completed independent full-line evidence for
+the existing MR projector. Only raw complete same-Build lines qualify there;
+formal inherited counters never replace raw historical full hits. The projector
+maps each source directly to current fixed Git, retains uniqueness/rename vetoes,
+and checks variant/application/process/scope and known root/module bindings.
+Build consumers use the parsed `manifest` returned by `CoverageStore.get_build`;
+the internal SQLite `manifest_json` column is not part of that public interface.
+Projection fixtures must mirror this boundary so identity failures are exercised
+through the production store shape rather than raw database rows.
+Exact Android refs still merge independent candidates. Equal refs alone do not
+imply identical formal and MR classifications. Independent completions enter
+presentation identity, so late old-Build evidence refreshes new views while issued
+views and formal success remain immutable. Android raw inputs and this independent
+result root remain outside LLVM compaction. Resource measurements and cleanup
+acceptance are recorded separately from projection semantics.

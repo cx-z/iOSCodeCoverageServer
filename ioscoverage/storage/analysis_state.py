@@ -12,7 +12,7 @@ from typing import Dict, Iterator, List, Mapping, Optional
 
 ANALYSIS_STATE_SCHEMA_VERSION = 1
 ANALYSIS_DATABASE_USER_VERSION = 3
-MAX_DATABASE_USER_VERSION = 4
+MAX_DATABASE_USER_VERSION = 5
 ANALYSIS_STATUSES = ("idle", "queued", "running", "succeeded", "failed")
 ANALYSIS_TRIGGERS = (
     "run_uploaded",
@@ -60,35 +60,41 @@ class AnalysisStateStore:
         with self._database() as connection:
             connection.execute("BEGIN IMMEDIATE")
             self._require_cycle(connection, cycle_id)
-            row = connection.execute(
-                "SELECT * FROM cycle_analysis_states WHERE cycle_id = ?", (cycle_id,)
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    """
-                    INSERT INTO cycle_analysis_states (
-                        cycle_id, schema_version, requested_generation,
-                        completed_generation, running_generation, status,
-                        requested_at, started_at, completed_at, attempt_count,
-                        recovery_count, last_trigger, latest_run_id
-                    ) VALUES (?, 1, 1, 0, NULL, 'queued', ?, NULL, NULL, 0, 0, ?, ?)
-                    """,
-                    (cycle_id, now, trigger, latest_run_id),
-                )
-            else:
-                status = "running" if row["status"] == "running" else "queued"
-                connection.execute(
-                    """
-                    UPDATE cycle_analysis_states
-                    SET requested_generation = requested_generation + 1,
-                        status = ?, requested_at = ?, last_trigger = ?, latest_run_id = ?,
-                        error_stage = NULL, error_code = NULL, error_message = NULL
-                    WHERE cycle_id = ?
-                    """,
-                    (status, now, trigger, latest_run_id, cycle_id),
-                )
+            self.request_in_transaction(connection, cycle_id, trigger, latest_run_id, now)
             connection.commit()
         return self.get_state(cycle_id)
+
+    @staticmethod
+    def request_in_transaction(connection, cycle_id, trigger, latest_run_id, now):
+        """Queues a generation atomically with Android input identity in the caller transaction."""
+
+        row = connection.execute(
+            "SELECT * FROM cycle_analysis_states WHERE cycle_id = ?", (cycle_id,)
+        ).fetchone()
+        if row is None:
+            connection.execute(
+                """
+                INSERT INTO cycle_analysis_states (
+                    cycle_id, schema_version, requested_generation,
+                    completed_generation, running_generation, status,
+                    requested_at, started_at, completed_at, attempt_count,
+                    recovery_count, last_trigger, latest_run_id
+                ) VALUES (?, 1, 1, 0, NULL, 'queued', ?, NULL, NULL, 0, 0, ?, ?)
+                """,
+                (cycle_id, now, trigger, latest_run_id),
+            )
+        else:
+            status = "running" if row["status"] == "running" else "queued"
+            connection.execute(
+                """
+                UPDATE cycle_analysis_states
+                SET requested_generation = requested_generation + 1,
+                    status = ?, requested_at = ?, last_trigger = ?, latest_run_id = ?,
+                    error_stage = NULL, error_code = NULL, error_message = NULL
+                WHERE cycle_id = ?
+                """,
+                (status, now, trigger, latest_run_id, cycle_id),
+            )
 
     def get_state(self, cycle_id: str) -> Dict[str, object]:
         """Returns persisted state or a read-only synthesized idle state."""

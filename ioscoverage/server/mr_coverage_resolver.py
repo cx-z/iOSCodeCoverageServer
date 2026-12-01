@@ -38,6 +38,19 @@ SUMMARY_FIELDS = (
 )
 
 
+def extension_transport(document):
+    """Keep legacy exact-key JSON references; add optional presentation labels in headers."""
+    report = document.get('report')
+    if not isinstance(report,dict) or report.get('coverage_engine') != 'jacoco':
+        return document,{}
+    headers = {'X-Coverage-Engine':'jacoco','Access-Control-Expose-Headers':'X-Coverage-Engine, X-Coverage-Variant'}
+    variant = report.get('variant')
+    if isinstance(variant,str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,127}',variant):
+        headers['X-Coverage-Variant'] = variant
+    fields = ('generation','updated_at','current_build_id','summary','build_diff','summary_api')
+    return {**document,'report':{key:report[key] for key in fields}},headers
+
+
 class MergeRequestCoverageResolver:
     """Combines existing read-only identities without scheduling or persistence writes."""
 
@@ -248,9 +261,31 @@ class MergeRequestCoverageResolver:
         projection = result["projection"]
         if extension and projection is not None and not projection["strict_match"]:
             # These are request-owned copies; retain the Cycle ratio in the immutable cache.
-            for summary in (projection["summary"], *projection["files"]):
-                summary.update(measurable=0, changed_line_coverage_percent=None)
+            self._extension_categories(projection)
         return result
+
+    @staticmethod
+    def _extension_categories(projection):
+        """Preserve the existing category-only contract on a request-owned mapped view."""
+        for summary in (projection['summary'],*projection['files']):
+            summary.update(measurable=0,changed_line_coverage_percent=None)
+
+    @staticmethod
+    def _same_line_states(left, right):
+        """Require the same complete path/line classification, without collapsing duplicate rows."""
+        def indexed(snapshot):
+            rows = {}
+            for detail in snapshot['details'].values():
+                path = detail['file']['repo_relative_path']
+                for line in detail['lines']:
+                    key = path,line['new_line_number']
+                    if key in rows:
+                        return None
+                    rows[key] = line['state']
+            return rows
+
+        states = indexed(left)
+        return states is not None and states == indexed(right)
 
     def _project_presentation(self, mr_url, page_version, result, page_diff):
         """Shares version/ref verification, mapping and cache between both page entrypoints."""
@@ -272,7 +307,7 @@ class MergeRequestCoverageResolver:
         if any(report.get(field) != reference.get(field) for field in ("generation", "current_build_id", "updated_at")):
             raise CoverageReportError("report_identity_mismatch", "Report changed during MR resolution")
         independent = self.report_store.get_mr_evidence_references(cycle_id, report)
-        identity = {"version": "mr-lines/11", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
+        identity = {"version": "mr-lines/19", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
                     "generation": report["generation"], "build_id": report["current_build_id"],
                     "orchestration": report["orchestration_input_sha256"], "inputs": report["cycle_input_set_sha256"],
                     "independent_evidence": independent}
@@ -280,8 +315,9 @@ class MergeRequestCoverageResolver:
         def create_snapshot():
             """Computes a request-confined projection outside cache locks."""
 
-            strict = page_diff == reference["build_diff"] and not independent
-            if strict:
+            android = report.get('coverage_engine') == 'jacoco'
+            strict = page_diff == reference["build_diff"] and (android or not independent)
+            if strict and not android:
                 snapshot = self.report_store.get_mr_report_snapshot(cycle_id, report)
                 if snapshot["files"]:
                     repository = self.gitlab_client.project_registry.repository(normalized.project.project)
@@ -291,11 +327,16 @@ class MergeRequestCoverageResolver:
                 repository = self.gitlab_client.project_registry.repository(definition.project)
                 evidence = self.report_store.get_mr_evidence(cycle_id, report, independent)
                 try:
+                    published = self.report_store.get_mr_report_snapshot(cycle_id, report)
                     snapshot = MergeRequestPresentation(repository, definition, self.coverage_store).project(
                         cycle_id, page_diff, evidence, {"build_id": report["current_build_id"],
-                            **self.report_store.get_mr_report_snapshot(cycle_id, report)})
+                            **published})
                 except LOCAL_ERRORS as error:
                     raise CoverageReportError("mr_data_unavailable", "Current MR Git data is unavailable") from error
+            if android and strict:
+                # Equal Git refs do not imply equal formal/compiler and historical-line semantics.
+                strict = (all(snapshot['summary'].get(field) == report['summary'].get(field) for field in SUMMARY_FIELDS)
+                          and self._same_line_states(snapshot,published))
             snapshot = {**snapshot, "cycle_id": cycle_id, "generation": report["generation"], "strict_match": strict}
             return snapshot
 
@@ -420,6 +461,8 @@ class MergeRequestCoverageResolver:
             "summary": {field: summary[field] for field in SUMMARY_FIELDS},
             "build_diff": build_diff,
             "summary_api": "/api/v1/cycles/{}/report".format(cycle_id),
+            **({key:report.get(key) for key in ('coverage_engine','platform','variant','line_policy','build_source_files')}
+               if report.get('coverage_engine') == 'jacoco' else {}),
         }
 
     def _mr_document(self, merge_request: GitLabMergeRequest) -> Dict[str, object]:

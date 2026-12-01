@@ -16,6 +16,7 @@ from ioscoverage.server.http.response import ResponseMixin
 from ioscoverage.server.http.routes.analysis import AnalysisRoutesMixin
 from ioscoverage.server.http.routes.accounts import AccountRoutesMixin
 from ioscoverage.server.http.routes.builds import BuildRoutesMixin
+from ioscoverage.server.http.routes.capabilities import CapabilityRoutesMixin
 from ioscoverage.server.http.routes.cycles import CycleRoutesMixin
 from ioscoverage.server.http.routes.health import HealthRoutesMixin
 from ioscoverage.server.http.routes.integrations import IntegrationRoutesMixin
@@ -34,6 +35,7 @@ class ProbeRequestHandler(
     ErrorResponseMixin,
     RequestLoggingMixin,
     HealthRoutesMixin,
+    CapabilityRoutesMixin,
     AccountRoutesMixin,
     CycleRoutesMixin,
     BuildRoutesMixin,
@@ -57,6 +59,10 @@ class ProbeRequestHandler(
 
         self._begin_request()
         path = urlsplit(self.path).path
+        if path == "/api/v1/capabilities":
+            if self._require_machine_scope("packaging") is not None:
+                self._handle_capabilities()
+            return
         if path == "/health":
             self._handle_health()
             return

@@ -70,6 +70,33 @@ operator、packaging 和 Run Token在首次启动时安全生成，之后跨重�
 
 ## 路径约束
 
+Android 分析额外使用 runtime 的 `config/android_analysis.json`：仅含绝对
+`java` 与 `helper_home`。Java 必须为专用 JDK 21，helper 安装须通过固定 Jar、
+派生核心、来源清单及 SHA 校验。发布目录保留 `server/` 与
+`android_sdk/helper/` 的相对布局和来源材料；仅复制 Jar 不足以通过校验。
+可用 `android_sdk/helper/package_server.py` 准备私有分析包及清单，具体见 helper
+README。迁移包位置后应重新生成绝对路径配置。服务器分析无需 Android SDK、
+Gradle、NDK 或设备；已登记的固定 Git 对象仍是必要输入。该包不安装服务、不修改
+真实 registry、不改变全局 Java 或 iOS 的 Xcode 路径。
+
+Android 容量必须按计划的 Build 数、Run 字节数和实际分析输入集合数预算，不能只
+按 exec 大小估算。下限包括每 Build 的 APK/bundle、每 Run 的 payload/metadata、
+每个已发布输入集合的 independent/formal/source/graph 输出，以及失败 staging、
+下一次原子发布和一致备份余量。同 Build 新输入也可能生成新不可变结果。首期不
+删除 Android 原始 exec，不以 LLVM compaction 回收 Android。具体宿主实测见
+平台 `tasks/android_coverage_p4_acceptance.md`，不能据有限 Build 实测承诺无限历史。
+
+内存预算同时计入 Python 的解码图/历史证据、Java RSS、服务和操作系统；512 MiB
+只是 Java heap 上限。单 worker 的真实多 Build 峰值必须在目标部署预算内，不能
+凭小 fixture 放行。CPU/Java timeout/图预算保持固定；不足时明确失败并保留原始
+输入和旧成功，不能关闭历史继承或伪造 unavailable。磁盘写入/fsync/rename 失败
+不得发布新 completion；扩容和重试仍须校验原输入，不能重绑旧 Build。
+
+升级前对停写后的 DB、registry、data、analysis 和必要配置做一致备份。回退旧服务
+必须恢复对应升级前数据库/文件组，不能把旧服务指向 v5。升级后新增输入单独保留，
+由兼容的新服务校验后重放；禁用分析不等同于已停止 Android 接收入口。真实迁移、
+接收入口关闭演练及部署仍须以实际验收记录为准，不能从自动化通过推断已部署。
+
 `RuntimePaths` 是服务端、后台分析器和诊断 CLI 的唯一运行路径事实源。runtime root 会规范化为绝对路径，不能是文件系统根；HTTP 和 CLI 都不能分别覆盖数据库、data、analysis、logs、Token 或项目仓库位置。
 
 运行目录可能包含私有仓库路径、内部项目名和设备上传数据，因此必须保持在源码仓库外。仓库根的 `.gitignore` 也防护误放的 `runtime/`、`state/`、`instance/`、`data/`、`analysis/`、`logs/`、Token、SQLite、profile 和日志文件；发布前还应运行 `python3 scripts/check_public_repository.py`。

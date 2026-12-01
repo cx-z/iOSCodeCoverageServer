@@ -47,6 +47,25 @@ class CoverageStore(
         self._mutation_lock = threading.RLock()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize_schema()
+        self._bind_project_platforms()
+        if any(item.platform == "android" for item in self.project_registry.projects):
+            from ioscoverage.storage.analysis_state import AnalysisStateStore
+            AnalysisStateStore(self.database_path)
+
+    def _bind_project_platforms(self) -> None:
+        """Pins startup registry identities; historical projects cannot change platform."""
+
+        with self._database() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            historical = {row[0] for row in connection.execute("SELECT DISTINCT project FROM coverage_cycles")}
+            for definition in self.project_registry.projects:
+                row = connection.execute("SELECT platform, coverage_engine FROM project_platforms WHERE project=?", (definition.project,)).fetchone()
+                expected = (definition.platform, definition.coverage_engine)
+                if row is None and definition.project in historical:
+                    row = ("ios", "llvm")
+                if row is not None and tuple(row) != expected:
+                    raise CoverageStoreError("project_platform_conflict", "historical project platform cannot change")
+                connection.execute("INSERT OR IGNORE INTO project_platforms VALUES (?, ?, ?)", (definition.project,) + expected)
 
     @contextmanager
     def maintenance_guard(

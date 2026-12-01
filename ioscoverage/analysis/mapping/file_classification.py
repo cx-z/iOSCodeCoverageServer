@@ -14,6 +14,8 @@ NON_INSTRUMENTED_SUFFIXES = frozenset({
     '.mp4', '.mov', '.m4v', '.webm', '.usdz', '.scn', '.sks',
 })
 NON_INSTRUMENTED_NAMES = frozenset({'Podfile', 'Podfile.lock', 'Package.resolved', 'Cartfile.resolved',
+                                        'build.gradle', 'settings.gradle', 'build.gradle.kts', 'settings.gradle.kts',
+                                        'gradle.properties', 'gradle-wrapper.properties',
                                         '.gitignore', '.gitattributes', '.gitmodules', '.xccurrentversion'})
 
 

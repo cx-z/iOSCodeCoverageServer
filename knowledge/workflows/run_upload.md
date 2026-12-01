@@ -10,3 +10,7 @@
 7. **After compaction:** an identical replay still validates the submitted bytes and succeeds only when retained Build evidence proves the missing server-side payload was intentionally incorporated. An unexplained missing payload remains an integrity error.
 
 Tests: `tests/server/test_probes.py`, `test_api_contracts.py`, `test_automatic_analysis.py`. Contract: `docs/api.md`.
+
+Android schema 2 uses jacoco_exec and fixed payload.exec, including bounded block framing checks. Receipts include profile_format and canonical metadata SHA. Pending Runs are revalidated on Build promotion; conflicting identities remain pending with run_build_mismatch. Replays do not schedule again. Accepted Android input reaches an explicit engine-dispatch failure until T10, without LLVM analysis or fake success. See `docs/android_protocol.md`; iOS raw/indexed/provenance remain unchanged.
+
+For Android, uploaded Run persistence and pending promotion also commit generation atomically. HTTP calls notify_persisted without incrementing it; startup sees queued work if interrupted before wakeup/receipt. Exact post-rename orphan replay is recoverable; wrong content is retained and rejected. Persisted Android bytes are verified on registered replay.

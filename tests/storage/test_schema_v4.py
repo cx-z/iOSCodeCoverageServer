@@ -61,7 +61,7 @@ class SchemaV4MigrationTests(unittest.TestCase):
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 )
             }
-        self.assertEqual(version, 4)
+        self.assertEqual(version, 5)
         self.assertTrue(
             {"platform_users", "web_sessions", "cycle_submitters"}.issubset(tables)
         )
@@ -147,7 +147,7 @@ class SchemaV4MigrationTests(unittest.TestCase):
             }
             version = connection.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(before, after)
-        self.assertEqual(version, 4)
+        self.assertEqual(version, 5)
 
     def test_future_database_version_is_rejected_without_mutation(self) -> None:
         """Fails closed before applying schema statements to an unknown future database."""

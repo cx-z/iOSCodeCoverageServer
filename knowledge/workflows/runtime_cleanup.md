@@ -2,7 +2,7 @@
 
 ## Entry
 
-Production bootstrap creates `RuntimeCleanupManager` around the existing `RuntimeDataCleaner`. Production bootstrap installs deferred TERM/INT handlers before acquiring the runtime lock or constructing the listener. Signals during startup record intent without interrupting synchronous cleanup; a pending stop skips worker startup/serving and closes owners after cleanup returns. After the listen socket binds, it recovers interrupted analysis state to queued, runs one synchronous cleanup before workers or HTTP serving, then starts a 24-hour in-memory timer. Operator GET/POST `/api/v1/maintenance/cleanup` exposes bounded status and asynchronous manual triggering. Restarting the process resets the timer.
+Production bootstrap creates `RuntimeCleanupManager` around the existing `RuntimeDataCleaner`. Production bootstrap installs deferred TERM/INT handlers before acquiring the runtime lock or constructing the listener. Signals during startup record intent without interrupting synchronous cleanup; a pending stop skips worker startup/serving and closes owners after cleanup returns. After the listen socket binds, it recovers interrupted analysis state to queued, runs one synchronous cleanup before workers or HTTP serving, then starts a 24-hour in-memory timer. Admin Session or operator GET/POST `/api/v1/maintenance/cleanup` exposes bounded status and asynchronous manual triggering. Restarting the process resets the timer.
 
 `cleanup_runtime_data.py` remains the offline audit/fallback: it loads the same RuntimePaths, defaults to dry-run, and only `--apply` deletes.
 
@@ -57,3 +57,5 @@ Final deletion traverses from one opened runtime-root descriptor with `O_NOFOLLO
 - `tests/analysis/test_single_build.py`
 
 Cleanup resolves each incorporated payload from its hash-validated metadata via the fixed profile-format mapping. An indexed aggregate is one actual Run; its source list cannot authorize deleting a separate original Run or a different Build. Existing completion protection, SQLite rebinding, retained publication, quarantine and replay rules apply equally to indexed payloads.
+
+P1 protects Cycles containing non-LLVM Builds from LLVM compaction eligibility, including unknown platform/engine values. Android APK/bundle/exec inputs remain intact; full Android lifecycle policy is T14. Existing iOS retained evidence and deletion barriers are unchanged.

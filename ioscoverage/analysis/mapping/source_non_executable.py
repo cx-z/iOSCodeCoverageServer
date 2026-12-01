@@ -277,9 +277,18 @@ def _type_piece(text):
     return bool(re.fullmatch(r'[\w\s<>\[\]():.,?!&@\-{};]+', text))
 
 
+def supports_non_executable_classification(path):
+    """Routes JVM sources separately from the existing native-language syntax rules."""
+    from .jvm_source_non_executable import JVM_SUFFIXES
+    return PurePosixPath(path).suffix in JVM_SUFFIXES or supports_comment_classification(path)
+
+
 def non_executable_lines(path, source):
     """Excludes only complete proven non-executable rows with request-local declaration ownership."""
 
+    from .jvm_source_non_executable import JVM_SUFFIXES, non_executable_lines as jvm_lines
+    if PurePosixPath(path).suffix in JVM_SUFFIXES:
+        return jvm_lines(path, source)
     if not supports_comment_classification(path):
         return {}
     physical_lines = source.splitlines()

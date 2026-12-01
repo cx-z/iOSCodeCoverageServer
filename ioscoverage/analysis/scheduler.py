@@ -87,6 +87,16 @@ class AnalysisScheduler:
             self._condition.notify()
         return state
 
+    def notify_persisted(self, cycle_id: str) -> Dict[str, object]:
+        """Wakes existing durable Android work without requesting another generation."""
+
+        state = self.state_store.get_state(cycle_id)
+        with self._condition:
+            if not self._stopping and state["status"] in ("queued", "running"):
+                self._enqueue_locked(cycle_id)
+                self._condition.notify()
+        return state
+
     def get_state(self, cycle_id: str) -> Dict[str, object]:
         """Returns persisted state without exposing mutable queue containers."""
 

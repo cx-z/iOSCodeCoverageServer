@@ -17,6 +17,8 @@ from typing import BinaryIO, Dict, Iterator, List, Mapping, Optional, Tuple
 from ioscoverage.integrations.xcode_artifacts import ArtifactValidationError
 from ioscoverage.integrations.git_repository import GitRepositoryError
 from ioscoverage.storage.common import *
+from ioscoverage.storage.android_contract import validate_manifest, run_matches_build
+from ioscoverage.storage.android_bundle import validate_bundle
 
 
 class BuildStoreMixin:
@@ -38,7 +40,12 @@ class BuildStoreMixin:
         with self._mutation_lock:
             cycle = self.get_cycle(cycle_id)
             definition = self.project_definition(cycle["project"])
-            if normalized["bundle_id"] not in definition.allowed_bundle_ids:
+            android = normalized.get("platform") == "android"
+            if android != (definition.platform == "android"):
+                raise CoverageStoreError("build_platform_mismatch", "Build platform differs from registered project")
+            if android and normalized["application_id"] not in definition.allowed_application_ids:
+                raise CoverageStoreError("application_id_not_allowed", "application_id is not allowed")
+            if not android and normalized["bundle_id"] not in definition.allowed_bundle_ids:
                 raise CoverageStoreError(
                     "bundle_id_not_allowed", "bundle_id is not allowed for the Cycle project"
                 )
@@ -61,6 +68,12 @@ class BuildStoreMixin:
                             max_artifact_bytes,
                         )
                     self._assert_build_files_exist(cycle_id, build_id, artifact_fields)
+                    if android:
+                        base = self._build_directory(cycle_id, build_id)
+                        expected_manifest = manifest_bytes + b"\n"
+                        self._verify_persisted_file(base / "manifest.json", len(expected_manifest), hashlib.sha256(expected_manifest).hexdigest())
+                        for role, descriptor in normalized["artifacts"].items():
+                            self._verify_persisted_file(base / "artifacts" / ARTIFACT_STORAGE_NAMES[role], descriptor["size"], descriptor["sha256"])
                     return self.get_build(build_id), True
                 raise CoverageStoreError(
                     "build_id_conflict",
@@ -92,28 +105,34 @@ class BuildStoreMixin:
                         max_artifact_bytes,
                     )
                     artifact_paths[field_name] = destination
-                try:
-                    actual_uuids = self.artifact_validator.validate(
-                        artifact_paths,
-                        normalized["macho_uuids"],  # type: ignore[arg-type]
-                        str(normalized["coverage_binary"]),
-                        staging_dir,
-                        max_artifact_bytes,
-                    )
-                except ArtifactValidationError as error:
-                    raise CoverageStoreError(error.code, error.message) from error
-                normalized["macho_uuids"] = actual_uuids
+                if android:
+                    validate_bundle(artifact_paths, normalized, self.project_registry.repository(definition.project), max_artifact_bytes)
+                    os.chmod(artifact_paths["apk"], 0o600)
+                else:
+                    try:
+                        actual_uuids = self.artifact_validator.validate(
+                            artifact_paths, normalized["macho_uuids"],
+                            str(normalized["coverage_binary"]), staging_dir, max_artifact_bytes,
+                        )
+                    except ArtifactValidationError as error:
+                        raise CoverageStoreError(error.code, error.message) from error
+                    normalized["macho_uuids"] = actual_uuids
+                self._fsync_directory(artifact_dir)
+                self._fsync_directory(staging_dir)
                 final_dir.parent.mkdir(parents=True, exist_ok=True)
-                if final_dir.exists():
-                    raise CoverageStoreError(
-                        "storage_conflict", "Build storage path already exists without metadata"
-                    )
-                os.replace(str(staging_dir), str(final_dir))
-                self._fsync_directory(final_dir.parent)
+                recovered = False
+                if android:
+                    recovered = self._publish_android_input(staging_dir, final_dir)
+                else:
+                    if final_dir.exists():
+                        raise CoverageStoreError("storage_conflict", "Build storage path already exists without metadata")
+                    os.replace(str(staging_dir), str(final_dir))
+                    self._fsync_directory(final_dir.parent)
                 try:
                     self._insert_build(normalized, manifest_sha256, manifest_bytes.decode("utf-8"))
                 except Exception:
-                    shutil.rmtree(str(final_dir), ignore_errors=True)
+                    if not recovered:
+                        shutil.rmtree(str(final_dir), ignore_errors=True)
                     raise
             finally:
                 if staging_dir.exists():
@@ -129,6 +148,14 @@ class BuildStoreMixin:
         result = dict(row)
         manifest = json.loads(str(result.pop("manifest_json")))
         result["manifest"] = manifest
+        if result.get("platform") == "android":
+            from ioscoverage.storage.schema_v5 import IOS_COLUMNS
+            for key in IOS_COLUMNS:
+                result.pop(key, None)
+            result["artifacts"] = manifest["artifacts"]
+            return result
+        result.pop("platform", None)
+        result.pop("coverage_engine", None)
         main_uuids = json.loads(str(result.pop("main_executable_uuids_json")))
         debug_uuids_json = result.pop("debug_dylib_uuids_json")
         dsym_uuids = json.loads(str(result.pop("dsym_uuids_json")))
@@ -153,19 +180,16 @@ class BuildStoreMixin:
     ) -> None:
         """Commits Build metadata and promotes matching pending Runs in one transaction."""
 
+        if normalized.get("platform") == "android":
+            self._insert_android_build(normalized, manifest_sha256, manifest_json)
+            return
         artifacts = normalized["artifacts"]  # type: ignore[assignment]
         macho_uuids = normalized["macho_uuids"]  # type: ignore[assignment]
         debug_artifact = artifacts.get("debug_dylib")
         debug_uuids = macho_uuids.get("debug_dylib")
         with self._database() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            promoted = connection.execute(
-                """
-                UPDATE runs SET state = 'uploaded', analyzable = 1, error_message = NULL
-                WHERE cycle_id = ? AND build_id = ? AND state = 'pending_build'
-                """,
-                (normalized["cycle_id"], normalized["build_id"]),
-            ).rowcount
+            promoted = self._promote_matching_runs(connection, normalized)
             connection.execute(
                 """
                 INSERT INTO builds (
@@ -211,6 +235,8 @@ class BuildStoreMixin:
     def _validate_build_manifest(self, manifest: Mapping[str, object]) -> Dict[str, object]:
         """Validates the stable Build identity and declared artifact shape."""
 
+        if manifest.get("schema_version") == 2:
+            return validate_manifest(self, manifest)
         allowed = {
             "schema_version",
             "build_id",
@@ -362,3 +388,32 @@ class BuildStoreMixin:
 
         with self._database() as connection:
             return connection.execute("SELECT * FROM builds WHERE id = ?", (build_id,)).fetchone()
+
+    def _promote_matching_runs(self, connection, manifest):
+        """Keeps conflicting pending evidence untouched and promotes exact package matches."""
+        promoted = 0
+        rows = connection.execute("SELECT id, metadata_json FROM runs WHERE cycle_id=? AND build_id=? AND state='pending_build'", (manifest["cycle_id"], manifest["build_id"])).fetchall()
+        for row in rows:
+            if run_matches_build(json.loads(row["metadata_json"]), manifest):
+                connection.execute("UPDATE runs SET state='uploaded', analyzable=1, error_message=NULL WHERE id=?", (row["id"],))
+                promoted += 1
+            else:
+                connection.execute("UPDATE runs SET error_message='run_build_mismatch' WHERE id=?", (row["id"],))
+        return promoted
+
+    def _insert_android_build(self, manifest, manifest_sha256, manifest_json):
+        """Commits Android identity and checked pending promotions in one transaction."""
+        with self._database() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            promoted = self._promote_matching_runs(connection, manifest)
+            connection.execute("""INSERT INTO builds
+                (id, cycle_id, schema_version, git_sha, target_sha_at_build, merge_base_sha,
+                 manifest_sha256, manifest_json, artifact_state, pending_runs_promoted,
+                 created_at, platform, coverage_engine)
+                VALUES (?, ?, 2, ?, ?, ?, ?, ?, 'ready', ?, ?, 'android', 'jacoco')""",
+                (manifest["build_id"], manifest["cycle_id"], manifest["git_sha"], manifest["target_sha_at_build"],
+                 manifest["merge_base_sha"], manifest_sha256, manifest_json, promoted, self._utc_now()))
+
+            if promoted:
+                from ioscoverage.storage.analysis_state import AnalysisStateStore
+                AnalysisStateStore.request_in_transaction(connection, manifest["cycle_id"], "pending_runs_promoted", None, self._utc_now())

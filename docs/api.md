@@ -100,7 +100,7 @@ curl --fail-with-body \
 {"error":"mr_diff_refs_not_ready","message":"merge request diff refs are not ready"}
 ```
 
-GitLab 失败不会生成部分 Cycle，也不影响服务启动、Run 上传或既有报告。服务端不执行 fetch、checkout 或任何 GitLab 写操作。
+GitLab 失败不会生成部分 Cycle，也不影响服务启动、Run 上传或既有报告。MR 查询只调用固定 GitLab GET，不执行 GitLab 写操作。Cycle 创建/复用成功后会排队后台仓库同步；独立同步 worker 可 fetch 已登记仓库的 source/target 与固定提交，仅写对象库和私有 refs，不执行 checkout 或修改工作区。详见 [仓库同步工作流](../knowledge/workflows/repository_sync.md)。
 
 ### 完整 Cycle JSON
 
@@ -694,3 +694,23 @@ Possible status values are `idle`, `queued`, `running`, `succeeded`, and `failed
 上传先进入 `data/.staging`，逐块计算 SHA、校验 size、`fsync` 后原子移动。SQLite 写操作使用事务；数据库不保存二进制内容。
 
 上传阶段校验声明格式、文件完整性、三个 Git commit object、声明的 merge-base、实际 Mach-O/dSYM UUID，以及分析主体与 dSYM 的 UUID 对应关系。上传阶段不检查 `__llvm_covmap`、`__*llvm_prf*` sections 或 `.profraw` 的 LLVM 级兼容性；coverage sections 由打包脚本校验，profile 兼容性由分析器校验。`llvm-cov` 始终只使用 `coverage_binary` 指定的主体。
+
+## Android P1 object schemas and capability discovery
+
+Packaging/operator `GET /api/v1/capabilities` reports Android Build schema 2 and Run schema 2 receipt support separately from installed, SHA-validated Android analysis availability; `/health` and iOS schema 1 remain unchanged. See [Android protocol](android_protocol.md) for exact manifests, archive indexes, pending promotion, permissions, strict receipts and v5 migration/rollback requirements. Android receipt does not imply a report.
+
+
+Android adds optional formal report/Cycle Web reference fields `platform`,
+`coverage_engine`, `variant`, `line_policy`, and `build_source_files`. Full Build
+source files keep root-specific server file IDs and use the existing report-file
+read endpoint; they do not expand MR denominators. Independent completion-bound
+Android evidence enters schema-2 MR presentation identity, including on exact
+refs. Formal inheritance leaves raw instruction counters unchanged and records
+source/mapping/policy identities separately. Four states and non-strict extension
+category-only statistics are unchanged. P3 acceptance and subsequent P4 boundaries are recorded in
+the platform development status.
+
+The extension resolver HTTP JSON preserves its legacy exact-key report reference.
+New clients can read optional `X-Coverage-Engine` / `X-Coverage-Variant` labels from
+response headers. Old clients can ignore those headers without changing JSON,
+page/ref/line validation or non-strict category-only statistics.
