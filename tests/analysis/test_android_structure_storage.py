@@ -249,6 +249,15 @@ class AndroidStructureStorageTests(unittest.TestCase):
 
     def test_analyzer_versions_publishes_and_recovers_without_rerunning_helper(self):
         """Exercise production publication; substitute only archive/tool/diff boundaries."""
+        self._assert_analyzer_publication_and_replay()
+
+    def test_formal_reuses_raw_larger_than_report_metadata_limit(self):
+        """Large completed raw supports formal publication, recovery and replay."""
+        from ioscoverage.storage.reports import MAX_REPORT_JSON_BYTES
+        self._assert_analyzer_publication_and_replay(MAX_REPORT_JSON_BYTES+1)
+
+    def _assert_analyzer_publication_and_replay(self, raw_size=None):
+        """Run the same publication flow with ordinary or oversized canonical raw."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
         from ioscoverage.analysis.single_build.analyzer import AnalysisConfiguration
@@ -294,11 +303,23 @@ class AndroidStructureStorageTests(unittest.TestCase):
             (engine/'method-lines.tsv').write_text('class\tsource\tmethod\tline\tcovered\tmissed\nOwner\tOwner.java\tsample()I\t1\t1\t0\n')
             return SimpleNamespace(returncode=0)
         sidecar = dict(schema_version=1,policy='android-source-classification/2',files=[])
-        with patch('ioscoverage.analysis.android.analyzer.toolchain.load', return_value=(Path('/fixture/java'),Path('/fixture/helper'),{})), \
+        def write_output(path, value):
+            """Pad only private staged raw before completion binds its exact bytes."""
+            write(path,value)
+            if raw_size is not None and path.name == 'line-evidence.json':
+                remaining = raw_size-path.stat().st_size
+                self.assertGreater(remaining,0)
+                with path.open('ab') as output:
+                    while remaining:
+                        block = min(remaining,1024*1024)
+                        output.write(b' '*block)
+                        remaining -= block
+        with patch('ioscoverage.analysis.android.analyzer.toolchain.load', return_value=(Path('/fixture/java'),Path('/fixture/helper'),dict(jacoco_version='0.8.16'))), \
              patch('ioscoverage.analysis.android.analyzer.validate_bundle'), \
              patch('ioscoverage.analysis.android.analyzer.read_archive',return_value=bundle), \
              patch.object(config.__class__, 'project_repository',return_value=None), \
              patch('ioscoverage.analysis.android.analyzer.classify',return_value=sidecar), \
+             patch('ioscoverage.analysis.android.analyzer.write',side_effect=write_output), \
              patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
              patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
             with patch.object(analyzer,'_diff',side_effect=AssertionError('independent diff ran')), \
@@ -310,14 +331,31 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 self.assertNotIn(name,independent.summary)
             self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
             self.assertEqual(methods(independent.output_directory/'engine/method-structure.tsv'), methods(self.text))
+            if raw_size is not None:
+                raw_path = independent.output_directory/'line-evidence.json'
+                self.assertEqual(raw_path.stat().st_size,raw_size)
+                with self.assertRaises(CoverageReportError) as bounded:
+                    CoverageReportStore(self.root/'analysis',None)._load_json(raw_path)
+                self.assertEqual(bounded.exception.code,'report_file_too_large')
             self.assertTrue(analyzer._analyze(snapshot,independent=True).idempotent_replay)
             with patch.object(analyzer,'_finish',side_effect=OSError('post Cycle publication interruption')):
-                with self.assertRaises(CycleAnalysisOrchestrationError):
+                with self.assertRaises(CycleAnalysisOrchestrationError) as interrupted:
                     analyzer._analyze(snapshot)
+            self.assertIsInstance(interrupted.exception.__cause__,OSError)
+            formal_directories = list((self.root/'analysis/cycle-coverage'/cycle/build_id).glob('*/complete.json'))
+            self.assertEqual(len(formal_directories),1)
+            formal_directory = formal_directories[0].parent
+            self.assertFalse((formal_directory/'line-evidence.json').exists())
+            formal_inputs = json.loads((formal_directory/'inputs.json').read_bytes())
+            self.assertEqual(formal_inputs['current_raw']['export'],file_identity(independent.output_directory/'line-evidence.json'))
+            self.assertEqual(json.loads((formal_directory/'formal-line-evidence.json').read_bytes())['lines'],
+                json.loads((independent.output_directory/'line-evidence.json').read_bytes())['lines'])
             helper_count = invoked.call_count
+            self.assertEqual(helper_count,1)
             result = analyzer._analyze(snapshot)
             self.assertEqual(invoked.call_count, helper_count)
             self.assertTrue(analyzer._analyze(snapshot).idempotent_replay)
+            self.assertEqual(invoked.call_count, helper_count)
             CoverageReportStore(self.root/'analysis',None)._validate_result_directory(
                 result.output_directory,'complete.json','orchestration_input_sha256',result.orchestration_input_sha256)
             self.assertEqual((run_dir/'payload.exec').read_bytes(), b'accepted immutable exec boundary')

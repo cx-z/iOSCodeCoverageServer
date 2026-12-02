@@ -17,7 +17,7 @@ from .lines import normalize
 from .build_sources import publish_sources
 from .source_classification import classify,verified_lines
 from .structure_storage import compress,FORMAT
-from .publication import encoded,identity,file_identity,write,publish,reference
+from .publication import encoded,identity,file_identity,write,publish,reference,sync_result
 from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
 from ioscoverage.analysis.mapping.file_classification import is_non_instrumented_file
 
@@ -112,9 +112,22 @@ class AndroidCycleAnalyzer:
             inputs['history_policy'] = POLICY
             inputs['structure_storage'] = FORMAT
             inputs['independent'] = independent
-            # Formal recovery derives its current independent from these same inputs.
+            # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
+            from ioscoverage.storage.reports import CoverageReportStore
+            from ioscoverage.storage.android_formal_contract import FORMAT as FORMAL_FORMAT,resolve,validate_outputs as validate_formal_outputs
+            store = CoverageReportStore(self.root,None)
+            raw = None
+            if not independent:
+                raw_inputs = dict(inputs,independent=True,historical_evidence=[])
+                raw_sha = identity(raw_inputs)
+                raw_directory = self.root/'android-build'/cycle['id']/build['id']/raw_sha
+                raw_complete = store._load_json(raw_directory/'complete.json')
+                inputs.update(formal_format=FORMAL_FORMAT,current_raw=dict(build_id=build['id'],
+                    input_set_sha256=raw_sha,completion=file_identity(raw_directory/'complete.json'),
+                    export=raw_complete['outputs']['line-evidence.json']))
+                raw = resolve(store,inputs)
             result_sha = identity(inputs)
             final_cycle = (self.root / 'android-build' / cycle['id'] / build['id'] / result_sha if independent else
                            self.root / "cycle-coverage" / cycle["id"] / build["id"] / result_sha)
@@ -126,56 +139,78 @@ class AndroidCycleAnalyzer:
                 validate_snapshots(json.loads((final_cycle/'source-index.json').read_bytes()),complete['outputs'])
                 if json.loads((final_cycle/'inputs.json').read_bytes()) != inputs:
                     raise ValueError('published Android independent input identity differs')
+                sync_result(final_cycle)
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,json.loads((final_cycle/'summary.json').read_bytes()),True)
             if not independent and final_orchestration.exists():
                 from ioscoverage.storage.reports import CoverageReportStore
                 store = CoverageReportStore(self.root,None)
                 store._validate_result_directory(final_orchestration,"complete.json","orchestration_input_sha256",result_sha)
-                store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                complete = store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                validate_formal_outputs(inputs,complete['outputs'])
                 summary = json.loads((final_orchestration / "summary.json").read_bytes())
                 return CycleAnalysisOrchestrationResult(result_sha,final_orchestration,summary,True)
             if final_cycle.exists():
                 from ioscoverage.storage.reports import CoverageReportStore
-                CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                complete = store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                validate_formal_outputs(inputs,complete['outputs'])
                 if json.loads((final_cycle / "inputs.json").read_bytes()) != inputs:
                     raise ValueError("published Android input identity differs")
                 summary = json.loads((final_cycle / "summary.json").read_bytes())
                 return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
-            originals = staging / "originals"
-            originals.mkdir()
-            class_index = json.loads(bundle["class-index.json"])["classes"]
-            for item in class_index:
-                # Archive validation already proved each internal class identity.
-                path = originals / (hashlib.sha256(item["name"].encode()).hexdigest() + ".class")
-                path.parent.mkdir(parents=True,exist_ok=True)
-                path.write_bytes(bundle[item["archive_path"]])
-            chain = json.loads(bundle["build-chain.json"])
-            selection = staging / 'analysis-classes.txt'
-            selection.write_text('\n'.join(sorted(c['name'] for c in class_index
-                if c['source_status'] in ('bound','inline/no_source') and c['name'] not in chain['instrumentation_exclusions']))+'\n')
-            runner = EvidenceCommandRunner(staging,self.configuration.developer_dir)
-            completed = runner.run("jacoco",[str(java),"-Xmx512m","-XX:ActiveProcessorCount=2","-cp",str(home / "lib/*"),
-                "platform.coverage.SameBuildReport",str(originals),str(staging / "engine"),'--analysis-classes',str(selection),*profiles],timeout_seconds=120)
-            if completed.returncode != 0:
-                raise CycleAnalysisOrchestrationError("android_helper","android_helper_failed","JaCoCo helper failed or timed out")
-            evidence = normalize(bundle,(staging / "engine/method-lines.tsv").read_text(),
-                                 (staging / "engine/class-metadata.tsv").read_text(),chain["instrumentation_exclusions"])
-            classification = classify(bundle,staging/'engine',evidence,chain['instrumentation_exclusions'])
-            write(staging/'source-classification.json',classification)
-            exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
-            shutil.rmtree(originals)
-            write(staging / "inputs.json",inputs)
-            write(staging / "commands.json",runner.records)
-            for name in ('source-index.json','class-index.json','build-chain.json'):
-                write(staging / name,json.loads(bundle[name]))
-            write(staging / "line-evidence.json",dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
-                instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
-            from .history import inherit,publish_snapshots
-            publish_snapshots(staging,bundle)
+            if independent:
+                originals = staging / "originals"
+                originals.mkdir()
+                class_index = json.loads(bundle["class-index.json"])["classes"]
+                for item in class_index:
+                    # Archive validation already proved each internal class identity.
+                    path = originals / (hashlib.sha256(item["name"].encode()).hexdigest() + ".class")
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    path.write_bytes(bundle[item["archive_path"]])
+                chain = json.loads(bundle["build-chain.json"])
+                selection = staging / 'analysis-classes.txt'
+                selection.write_text('\n'.join(sorted(c['name'] for c in class_index
+                    if c['source_status'] in ('bound','inline/no_source') and c['name'] not in chain['instrumentation_exclusions']))+'\n')
+                runner = EvidenceCommandRunner(staging,self.configuration.developer_dir)
+                completed = runner.run("jacoco",[str(java),"-Xmx512m","-XX:ActiveProcessorCount=2","-cp",str(home / "lib/*"),
+                    "platform.coverage.SameBuildReport",str(originals),str(staging / "engine"),'--analysis-classes',str(selection),*profiles],timeout_seconds=120)
+                if completed.returncode != 0:
+                    raise CycleAnalysisOrchestrationError("android_helper","android_helper_failed","JaCoCo helper failed or timed out")
+                evidence = normalize(bundle,(staging / "engine/method-lines.tsv").read_text(),
+                                     (staging / "engine/class-metadata.tsv").read_text(),chain["instrumentation_exclusions"])
+                classification = classify(bundle,staging/'engine',evidence,chain['instrumentation_exclusions'])
+                write(staging/'source-classification.json',classification)
+                exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
+                shutil.rmtree(originals)
+                write(staging / "inputs.json",inputs)
+                write(staging / "commands.json",runner.records)
+                for name in ('source-index.json','class-index.json','build-chain.json'):
+                    write(staging / name,json.loads(bundle[name]))
+                write(staging / "line-evidence.json",dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
+                    instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
+                from .history import publish_snapshots
+                publish_snapshots(staging,bundle)
+            else:
+                # Fixed data/intermediates remain local in A02b; only canonical
+                # raw is external. A03/A06 ownership changes are separate work.
+                for name in raw['completion']['outputs']:
+                    if name in ('inputs.json','summary.json','commands.json','line-evidence.json'):
+                        continue
+                    target = staging/name
+                    target.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(raw['directory']/name,target)
+                # Canonical raw has the independent reader's capacity, not the
+                # report metadata limit; resolve already verified its full bytes.
+                evidence = json.loads((raw['directory']/'line-evidence.json').read_bytes())['lines']
+                classification = store._load_json(staging/'source-classification.json')
+                exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
+                chain = json.loads(bundle['build-chain.json'])
+                write(staging/'inputs.json',inputs)
+                write(staging/'commands.json',[])
             summary = dict(status="complete",coverage_engine="jacoco",platform="android",cycle_id=cycle["id"],current_build_id=build["id"],
                 cycle_input_set_sha256=result_sha)
             summary['variant'] = manifest['variant']
             if not independent:
+                from .history import inherit
                 formal_evidence = inherit(bundle,evidence,staging/'engine/method-structure.tsv',historical,
                     (staging/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
                 write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
@@ -186,7 +221,11 @@ class AndroidCycleAnalyzer:
                 write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
             summary['completed_at'] = datetime.now(timezone.utc).isoformat()
             write(staging / "summary.json",summary)
-            compress(staging/'engine/method-structure.tsv')
+            if independent:
+                compress(staging/'engine/method-structure.tsv')
+            else:
+                # Recheck the persistent dependency at the publication boundary.
+                resolve(store,inputs)
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
             if independent:
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,summary,False)
@@ -207,6 +246,11 @@ class AndroidCycleAnalyzer:
         """Complete a verified Cycle publication, including post-rename crash recovery."""
         from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationResult
         inputs = json.loads((cycle_directory / "inputs.json").read_bytes())
+        if 'formal_format' in inputs or 'current_raw' in inputs:
+            from ioscoverage.storage.android_formal_contract import resolve
+            from ioscoverage.storage.reports import CoverageReportStore
+            resolve(CoverageReportStore(self.root,None),inputs)
+            sync_result(cycle_directory)
         orchestration = dict(status="complete",coverage_engine="jacoco",current_build_id=summary["current_build_id"],cycle_id=summary["cycle_id"],
             orchestration_input_sha256=result_sha,cycle_input_set_sha256=result_sha,cumulative_summary=summary,completed_at=summary["completed_at"])
         write(staging / "manifest.json",dict(coverage_engine="jacoco",inputs=inputs))

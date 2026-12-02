@@ -56,8 +56,9 @@ evidence through the existing `.failed` path and leaves accepted inputs and old
 success unchanged. Retry creates new staging. An interruption after Cycle
 publication but before orchestration uses existing verified-Cycle recovery.
 Readers see only immutable published directories. The existing single worker and
-runtime lease own publication; all codec state is invocation-local. No shared
-references, reference counting, cross-Build lookup or new cleanup lifetime exists.
+runtime lease own publication; all codec state is invocation-local. The graph format itself creates no shared-object lifetime, reference counting
+or cross-Build lookup. Current raw references are a separate formal contract,
+described in `android_independent_storage.md`.
 Android Cycles remain ineligible for LLVM cleanup.
 
 ## Costs and rollout
@@ -99,4 +100,5 @@ An operator may instead restore the complete stopped-writer snapshot and isolate
 post-snapshot inputs for controlled replay. Never edit a completion, rewrite an
 old published result or decompress in place to imitate an old identity.
 
-Independent result duties may separately use `android-independent-raw/1`; see [independent storage](android_independent_storage.md). That version omits presentation copies only. Graph physical/logical identity, gzip completeness, history and legacy TSV decoding remain unchanged.
+Independent result duties may separately use `android-independent-raw/1`; see [independent storage](android_independent_storage.md). That independent version omits presentation copies. Formal may separately use
+`android-formal-raw-reference/1` to consume its exact completed current raw. Graph physical/logical identity, gzip completeness, history and legacy TSV decoding remain unchanged.

@@ -70,8 +70,9 @@ their completion-verified `source-index.json`. These bindings remain authoritati
 when current independent evidence is unreadable; a current-head formal index
 missing a path cannot authorize arbitrary historical ownership. Main-tree path
 duplicates are rejected. Formal raw-complete green fallback carries the selected
-Build identity, formal input-set SHA and completion-declared `line-evidence.json`
-SHA, preserving the extension's existing evidence checks. Partial/inherited-only
+Build identity and complete raw export SHA. Legacy formal uses its own input
+identity/local raw; `android-formal-raw-reference/1` verifies its bound external
+raw completion/inputs/export and exposes that actual independent input identity, preserving the extension's existing evidence checks. Partial/inherited-only
 formal counters do not become raw complete historical hits. The same validated
 read supplies bindings, line states and evidence identity without a second output
 hash scan. MR cache identity is `mr-lines/20`.
@@ -100,3 +101,21 @@ and full candidate/keeper validation independently. No online cache or issued
 presentation can authorize deletion. Formal history identities are not rewritten.
 
 `android-independent-raw/1` supplies the same canonical raw, ownership, classification and actual `completed_at` to MR projection without materializing independent full-source/diff/formal copies. Formal reports and their full-source API remain complete. Full evidence SHA semantics, `mr-lines/20`, Future/cache ownership, retry and issued snapshot immutability are unchanged. See `docs/android_independent_storage.md`.
+
+New formal raw-reference readers verify external raw plus formal-local fixed data,
+without running full independent/selection scans outside the cold owner. Damage
+to independent-only fixed copies may use formal fallback; loss/corruption of the
+bound external completion/input/raw rejects the formal result. Published markers
+are never repaired in place. Contract and recovery: `docs/android_independent_storage.md`.
+
+Android formal fallback preserves raw-complete greens and measured reds, but
+compiler-only gray still requires validated selected-current independent
+classification and exact source. The formal snapshot does not project that
+sidecar: if all current independent evidence is unavailable, those rows may
+conservatively become unknown. This pre-existing rule is unchanged by external
+formal raw references; missing bound external raw instead rejects the formal read.
+
+Formal generation parses completion-verified Android canonical raw with the same
+capacity as independent evidence loading. The 128 MiB ordinary report-metadata
+bound does not apply to that raw file; metadata limits and physical raw SHA/size
+verification remain unchanged.

@@ -10,6 +10,7 @@ from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion, SecureDel
 from ioscoverage.storage.android_evidence import references, file_identity
 from ioscoverage.storage.android_selection import metadata, selection, validate, replacement_reason
 from ioscoverage.storage.android_independent_contract import required_outputs
+from ioscoverage.storage.android_formal_contract import current_inputs,resolve,validate_outputs as validate_formal_outputs
 from ioscoverage.storage.reports import CoverageReportStore, CoverageReportError
 
 
@@ -109,7 +110,7 @@ class AndroidIndependentCleaner:
         store = CoverageReportStore(self.paths.analysis_dir,None)
         for directory in sorted((self.paths.analysis_dir/'cycle-coverage'/cycle_id).glob('*/*')):
             sha = directory.name
-            store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
+            complete = store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
             inputs = store._load_json(directory/'inputs.json')
             if (identity(inputs) != sha or inputs['cycle_id'] != cycle_id or inputs['independent'] is not False
                     or inputs['build_id'] != directory.parent.name
@@ -117,10 +118,15 @@ class AndroidIndependentCleaner:
                     or inputs['engine'].get('jacoco_version') != '0.8.16'):
                 raise ValueError('unproven Android formal recovery result')
             markers.append(dict(relative=str(directory.relative_to(self.paths.root)),completion=file_identity(directory/'complete.json')))
-            # Preserve independent_format (absent on legacy full results) so
-            # current recovery binds the exact producer contract, never a guess.
+            # New formal inputs bind raw explicitly. Strip those formal-only
+            # fields before deriving identity; never hash the reference itself.
             required_outputs(inputs)
-            current = identity(dict(inputs,independent=True,historical_evidence=[]))
+            current = identity(current_inputs(inputs))
+            if 'formal_format' in inputs or 'current_raw' in inputs:
+                validate_formal_outputs(inputs,complete['outputs'])
+                dependency = resolve(store,inputs)
+                if current not in known or dependency['reference']['completion'] != known[current]['reference']['completion']:
+                    raise ValueError('Android formal current raw dependency not closed')
             if current in known:
                 protected.setdefault(current,[]).append('formal_current_or_recovery')
             for ref in inputs['historical_evidence']:
@@ -156,6 +162,12 @@ class AndroidIndependentCleaner:
             inputs = store._load_json(path)
             if inputs.get('cycle_id') != cycle_id:
                 continue
+            if 'formal_format' in inputs or 'current_raw' in inputs:
+                dependency = resolve(store,inputs)
+                current = dependency['reference']['input_set_sha256']
+                if current not in known:
+                    raise ValueError('failed attempt raw dependency not closed')
+                protected.setdefault(current,[]).append('failed_attempt_current_raw')
             for ref in inputs.get('historical_evidence',[]):
                 dependency = known[ref['input_sha']]
                 if dependency['reference']['completion']['sha256'] != ref['completion_sha']:

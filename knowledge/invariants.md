@@ -66,3 +66,12 @@ These rules are ordinary-task stop conditions. A change that needs to violate on
 - Schema v5 rollback requires a consistent stopped-writer DB/registry/file snapshot; old service code must not read v5.
 
 Android new analyzable input and its generation request commit atomically in one SQLite transaction. Post-rename orphan recovery accepts only exact byte/path identity, re-fsyncs input and never overwrites a conflicting orphan. Intrinsic AGP exclusions are server-owned and explicitly indexed; they are not user-selected module exclusions.
+
+New Android formal results use `android-formal-raw-reference/1` to consume the exact
+durable current independent raw once per Build/actual Run-set/tool-policy identity.
+Formal-only format/reference fields do not enter independent identity derivation.
+All retained formal/history/recovery dependencies protect the exact independent
+completion; raw-complete MR provenance uses the full raw export and its actual
+independent input, separate from formal inherited decisions. Formal fixed data and
+full-source materialization remain local. Missing bound external raw rejects the
+formal read; no completion or historical identity is rewritten for recovery.

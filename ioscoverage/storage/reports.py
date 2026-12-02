@@ -378,11 +378,23 @@ class CoverageReportStore:
         if summary.get('coverage_engine') == 'jacoco':
             from ioscoverage.storage.android_evidence import main_source_bindings
             try:
+                inputs = self._load_json(cycle_dir/'inputs.json') if 'inputs.json' in completion['outputs'] else {}
+                if 'formal_format' in inputs or 'current_raw' in inputs:
+                    from ioscoverage.analysis.android.publication import identity
+                    from ioscoverage.storage.android_formal_contract import resolve,validate_outputs
+                    if identity(inputs) != cycle_input_sha:
+                        raise ValueError('Android formal input identity differs')
+                    validate_outputs(inputs,completion['outputs'])
+                    raw = resolve(self,inputs,full=False)
+                    evidence_identity = dict(input_set_sha256=raw['reference']['input_set_sha256'],
+                        export_sha256=raw['completion']['outputs']['line-evidence.json']['sha256'])
+                else:
+                    evidence_identity = dict(input_set_sha256=cycle_input_sha,
+                        export_sha256=completion['outputs']['line-evidence.json']['sha256'])
                 result['android_evidence'] = dict(
                     source_bindings=main_source_bindings(self._load_json(cycle_dir / 'source-index.json')),
-                    evidence_identity=dict(input_set_sha256=cycle_input_sha,
-                        export_sha256=completion['outputs']['line-evidence.json']['sha256']))
-            except (ValueError, KeyError, TypeError) as error:
+                    evidence_identity=evidence_identity)
+            except (OSError, ValueError, KeyError, TypeError) as error:
                 raise CoverageReportError('report_result_invalid', 'Android report evidence is invalid') from error
         return result
 

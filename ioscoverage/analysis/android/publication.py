@@ -71,3 +71,20 @@ def publish(staging,destination,identity_field,value):
 def reference(directory,identity_field,value):
     return dict(output_directory=str(directory),completion=file_identity(directory / "complete.json"),
                 summary=file_identity(directory / "summary.json"),**{identity_field:value})
+
+
+def sync_result(directory):
+    """Re-establish durability after verified publication replay before referencing it."""
+    for path in sorted(directory.rglob('*')):
+        if path.is_symlink():
+            raise ValueError('unsafe replay output')
+        if path.is_file():
+            sync(path)
+    for path in sorted((p for p in directory.rglob('*') if p.is_dir()),key=lambda p:len(p.parts),reverse=True):
+        sync(path)
+    parent = directory
+    while True:
+        sync(parent)
+        if parent.parent == parent:
+            break
+        parent = parent.parent

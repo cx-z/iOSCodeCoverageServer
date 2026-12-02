@@ -149,3 +149,20 @@ state missing real helper replay, future-head, UI or deployment verification.
 ## Raw-only independent contract
 
 New `android-independent-raw/1` pairs require retained raw/classification/index/metadata/graph/snapshot duties, without full-source, formal-line or diff presentation outputs. Whole-Build facts and summaries must still match. Legacy full output pairs retain their original comparison; full/raw and different policies cannot replace each other. Current recovery derivation preserves `inputs.independent_format`, including its absence for legacy. A missing new duty is a retryable proof failure. Details: [independent storage](android_independent_storage.md).
+
+## Formal raw-reference closure
+
+`android-formal-raw-reference/1` binds current raw explicitly by Build, input SHA,
+physical completion descriptor and complete export descriptor. Cleanup derives
+expected independent inputs by removing formal-only `formal_format`/`current_raw`
+and setting independent/history duties, then fully verifies the exact referenced
+result. Never hash the reference into its own input identity. Every surviving
+formal, Cycle-only recovery and failed attempt protects its current raw; history
+refs retain their original identities. A broken or absent explicit dependency
+blocks the Cycle rather than falling through to a different equal consumer.
+Legacy formal current derivation preserves the producer format as before.
+
+A formal-referenced keeper may replace an otherwise unreferenced later duplicate;
+being a keeper does not make the keeper deletable. Nonempty plans, original-input
+binding, offline reproof and post-isolation keeper verification remain required.
+Report-only raw verification is not a full offline proof or deletion authority.

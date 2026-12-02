@@ -77,3 +77,11 @@ Proof limits, atomic audit publication, execution and
 recovery: `docs/android_independent_cleanup.md`.
 
 Independent output contracts are versioned: raw/1 requires no formal display files; legacy full contracts retain their original comparison. Current-independent recovery derivation preserves the formal input's `independent_format` (absent for legacy), so different publication duties cannot lose dependency protection. New raw pairs still require a nonempty exact-fact proof, original-input binding and independent offline tree revalidation. See `docs/android_independent_storage.md`.
+
+`android-formal-raw-reference/1` adds an explicit exact current-raw dependency.
+Cleanup strips formal-only format/reference fields before deriving expected raw
+inputs and requires the referenced input/completion/export plus full output tree
+to validate. All surviving formal/orchestration, historical and failed-attempt
+dependencies remain protected; a missing explicit current raw blocks the Cycle.
+Legacy full/raw-1 formal derivation remains unchanged. No online cache authorizes
+this proof or deletion; candidate/keeper trees still revalidate after isolation.
