@@ -40,3 +40,9 @@ Android report/file reads preserve the existing fixed read-only policy: authenti
 packaging/run_upload principals are accepted by explicit user decision. Do not
 infer a new read denial from their restricted write scope. Installed Android
 analysis capability is reported only after operator helper SHA/source validation.
+
+Android MR overview discovery contributes all completed independent references to
+the bounded presentation cache key. Full selection and evidence loading run only
+inside its existing shared cold-owner Future/semaphore; transient selection errors
+use the same 15-second retry as degraded projections. This cache owns immutable
+views only and is never a deletion authority for offline Android cleanup.

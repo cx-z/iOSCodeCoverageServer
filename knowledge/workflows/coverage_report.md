@@ -74,4 +74,27 @@ Build identity, formal input-set SHA and completion-declared `line-evidence.json
 SHA, preserving the extension's existing evidence checks. Partial/inherited-only
 formal counters do not become raw complete historical hits. The same validated
 read supplies bindings, line states and evidence identity without a second output
-hash scan. MR cache identity is `mr-lines/19`.
+hash scan. MR cache identity is `mr-lines/20`.
+
+Android discovery retains every completion-bound candidate in the presentation
+input key, including later duplicates. Only on a cache miss/retry does
+`reports.get_mr_evidence` call `storage/android_selection.py`, inside the existing
+per-input Future and two cold projection slots. Thus hot views skip full selection
+hashes, concurrent callers share the proof, and eviction also discards its reuse.
+Only a verified later exact duplicate with equal whole-Build facts and an earlier
+exact Run-superset consumer can be omitted. First-hit input/export SHA and
+future-head semantics remain unchanged.
+
+Transient proof errors retain candidates and mark the projection retryable even
+if fallback loading succeeds. The existing 15-second retry preserves issued
+details and publishes a new ID if recovered contents change. A declared legacy
+contract lacking required sidecars is incomparable, not itself a transient read
+failure; it stays discoverable without expiring an otherwise healthy view. New,
+changed or removed completion references invalidate through discovery identity.
+Healthy cached views remain frozen in memory and do not continuously rehash
+immutable output bodies; out-of-contract in-place disk damage is detected on the
+next cold computation, input change or eviction, not by every warm poll.
+
+The offline independent cleaner invokes fresh selection, original-input binding
+and full candidate/keeper validation independently. No online cache or issued
+presentation can authorize deletion. Formal history identities are not rewritten.

@@ -59,3 +59,19 @@ Final deletion traverses from one opened runtime-root descriptor with `O_NOFOLLO
 Cleanup resolves each incorporated payload from its hash-validated metadata via the fixed profile-format mapping. An indexed aggregate is one actual Run; its source list cannot authorize deleting a separate original Run or a different Build. Existing completion protection, SQLite rebinding, retained publication, quarantine and replay rules apply equally to indexed payloads.
 
 P1 protects Cycles containing non-LLVM Builds from LLVM compaction eligibility, including unknown platform/engine values. Android APK/bundle/exec inputs remain intact; full Android lifecycle policy is T14. Existing iOS retained evidence and deletion barriers are unchanged.
+
+## Explicit Android independent cleanup
+
+`cleanup_runtime_data.py --android-independent --plan <private-file>` routes only
+to `lifecycle/android_independent_cleanup.py`, never to LLVM/online cleanup.
+`storage/android_selection.py` supplies the same proof to reports and planning.
+Apply requires the exact reviewed schema-1 plan, stopped service/drained readers
+and runtime lock from before replanning through quarantine deletion. All surviving
+formal/history/current-independent recovery dependencies are protected. Unresolved,
+staged, pending or running work blocks deletion. Candidates and keepers bind full
+trees; originals stay intact. Android passes the required retained tree into
+`SecureRuntimeDeletion.delete_tree`: after isolation, it verifies that keeper and
+then the isolated candidate before removal. Keeper drift aborts with the candidate
+preserved in quarantine. Existing LLVM callers omit this optional prerequisite.
+Proof limits, atomic audit publication, execution and
+recovery: `docs/android_independent_cleanup.md`.

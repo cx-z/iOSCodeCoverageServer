@@ -307,7 +307,9 @@ class MergeRequestCoverageResolver:
         if any(report.get(field) != reference.get(field) for field in ("generation", "current_build_id", "updated_at")):
             raise CoverageReportError("report_identity_mismatch", "Report changed during MR resolution")
         independent = self.report_store.get_mr_evidence_references(cycle_id, report)
-        identity = {"version": "mr-lines/19", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
+        # Keep all Android discovery inputs in the key; selection and its full
+        # hashes belong to the cold owner below, including concurrent callers.
+        identity = {"version": "mr-lines/20", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
                     "generation": report["generation"], "build_id": report["current_build_id"],
                     "orchestration": report["orchestration_input_sha256"], "inputs": report["cycle_input_set_sha256"],
                     "independent_evidence": independent}
@@ -331,6 +333,8 @@ class MergeRequestCoverageResolver:
                     snapshot = MergeRequestPresentation(repository, definition, self.coverage_store).project(
                         cycle_id, page_diff, evidence, {"build_id": report["current_build_id"],
                             **published})
+                    if any(item.get('selection_retryable') for item in evidence):
+                        snapshot = {**snapshot,'retryable':True}
                 except LOCAL_ERRORS as error:
                     raise CoverageReportError("mr_data_unavailable", "Current MR Git data is unavailable") from error
             if android and strict:

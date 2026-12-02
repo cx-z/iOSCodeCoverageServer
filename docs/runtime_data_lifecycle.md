@@ -32,7 +32,8 @@ Downstream diff and cumulative validation continue to verify the immutable Build
 
 ## Retention set
 
-Android/JaCoCo does not participate in LLVM compaction. Any Cycle containing a
+Android/JaCoCo does not participate in LLVM compaction. In standard automatic and
+online cleanup, any Cycle containing a
 non-iOS/non-LLVM Build (including an unknown engine) is ineligible: APK, analysis
 bundle, source/class/chain indexes, every Run, formal outputs and independent
 `analysis/android-build` completions/source snapshots remain intact. Incomplete
@@ -47,6 +48,15 @@ bytes under versioned gzip and a completion-bound logical SHA/size descriptor;
 legacy TSV results remain readable. No existing result is rewritten, no accepted
 input is removed, and the conservative Android retention rule above is unchanged.
 Details and rollback: [Android structure storage](android_structure_storage.md).
+
+An explicit offline-only Android independent cleanup is available separately via
+`--android-independent --plan <private-file>`. It can remove only whole independent
+results proven redundant by the same provenance-preserving selection used by the
+MR reader. All surviving formal results, historical completions, recovery sources,
+and original Build/Run inputs remain protected. It requires an exact reviewed plan
+and runtime lock, and is never enabled by LLVM eligibility. See
+[Android independent cleanup](android_independent_cleanup.md) for the deliberately
+strict proof, pending/staging barriers, atomic audit file, apply and recovery.
 
 The cleanup planner protects:
 

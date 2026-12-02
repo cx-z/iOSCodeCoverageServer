@@ -55,6 +55,14 @@ These rules are ordinary-task stop conditions. A change that needs to violate on
 - Registry schema 1 means ios/llvm; schema 2 permits only ios/llvm and android/jacoco. Historical project platforms are pinned in SQLite v5 and cannot be repurposed.
 - Android schema 2 Build/Run identities use no Mach-O placeholders. Pending promotion requires platform, app, variant and runtime agreement.
 - Android and unknown engines cannot enter LLVM analysis or input compaction. A missing/invalid Android helper installation yields explicit analysis-not-available failure. A valid installation dispatches to the separate same-Build JaCoCo analyzer, never stub success.
+- Explicit Android independent cleanup is separate from LLVM compaction and online
+  cleanup. It may delete only whole later exact duplicates with an earlier verified
+  same-Build Run-superset consumer and unchanged complete facts/provenance. All
+  retained formal/history/recovery dependencies and original inputs remain closed.
+  Apply requires a reviewed exact plan and offline runtime ownership/drained reads;
+  the required keeper must validate again after candidate isolation and before
+  removal. A failed keeper or isolated-candidate check preserves quarantine;
+  unknown, staged, pending or running dependencies retain the data.
 - Schema v5 rollback requires a consistent stopped-writer DB/registry/file snapshot; old service code must not read v5.
 
 Android new analyzable input and its generation request commit atomically in one SQLite transaction. Post-rename orphan recovery accepts only exact byte/path identity, re-fsyncs input and never overwrites a conflicting orphan. Intrinsic AGP exclusions are server-owned and explicitly indexed; they are not user-selected module exclusions.

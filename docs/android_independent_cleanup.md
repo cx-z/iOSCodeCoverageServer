@@ -1,0 +1,147 @@
+# Android independent result cleanup
+
+This explicit offline facility does not change automatic LLVM cleanup, original
+exec retention, closed-MR policy, failure retention, or formal result retention.
+It deletes only whole independent directories. All surviving formal results and
+their dependencies are retained, a stronger rule than current/previous success.
+
+## Consumption proof
+
+`storage/android_selection.py` implements `android-independent-selection/1`.
+Discovery still enumerates all completed independent results. The report reader
+omits only a fully validated **later** duplicate of an earlier retained consumer
+in discovery order. Both results must have:
+
+- Equal non-Run inputs: Cycle/Build, manifest/fixed Git, actual engine/helper/JDK
+  and source-policy identity, history policy and structure representation.
+- An exact actual-Run identity subset, including metadata and payload SHA/size.
+- Equal descriptors for every output except invocation records and specified
+  reproducible helper intermediates. This includes whole-Build raw counters and
+  contributors, classifications, full source details, snapshots, indexes,
+  class/probe, SourceFile/SMAP, root/module and method graphs. Unknown added
+  outputs must match too. Missing classification contracts remain consumers.
+- Equal frozen summary/diff after removing only completion time and normalizing
+  each result's own input-reference fields.
+- Valid complete output sets and actual physical SHA/size for both trees.
+
+Keeping the earlier reference preserves the existing projector's first complete
+hit, including full input/export SHA, for arbitrary future MR heads. Monotonic
+coverage improvements, equal totals, dates, more Runs and gzip existence are not
+this version's proof. Different algorithms or legacy/gzip representations do not
+substitute for one another. There is no persisted selection or dedicated selection
+cache. Invalid replacement evidence keeps the original reference discoverable and
+existing formal fallback remains available. Issued snapshots retain complete
+frozen contents.
+
+## Online view reuse
+
+`get_mr_evidence_references` discovers all completion-bound candidates without
+running full selection. Their complete ordered list, including omitted duplicates,
+enters the `mr-lines/20` presentation input identity. `get_mr_evidence` selects and
+loads inside the resolver's existing per-input Future and two cold-computation
+slots. A successful eight-entry presentation-cache hit therefore skips selection
+hashes; concurrent requests join the same proof/projection. Eviction discards this
+reuse. No new cache, lock, reference pointer or persisted record is introduced.
+
+New/changed/removed completion references trigger a new input key. A transient
+selection failure keeps evidence and sets an internal retry flag even when all
+subsequent loads succeed. Existing 15-second degraded-view retry recomputes the
+proof; issued IDs retain their old details, and different recovered snapshot
+contents get a new ID. Declared legacy missing sidecars are noncomparable contracts,
+not transient failures; they remain consumers without expiring a healthy view.
+
+Warm discovery still reads/hashes completion markers and the existing resolver
+still verifies formal-report/version identities. It does not continuously hash
+output bodies of an already validated frozen view. Out-of-contract in-place disk
+damage is detected when a cold computation, changed input or eviction next requires
+loading/proof. It cannot rewrite an issued snapshot. This preserves the existing
+immutable-view cache contract; it does not promise instantaneous disk monitoring.
+Cold proofs still hash both prospective duplicates, and the selected result is
+then independently validated by the loader. This change only removes repeated
+proof scans from warm/concurrent requests.
+
+Offline planning/apply calls stateless selection directly and independently
+revalidates original inputs and exact candidate/keeper trees. Online view reuse
+can never authorize deletion.
+
+## Dependency protection and plan
+
+`lifecycle/android_independent_cleanup.py` implements
+`android-independent-cleanup/1`, plan schema 1. It reuses the read-only lifecycle
+snapshot/tree collector, `RuntimeProcessLock` and `SecureRuntimeDeletion`. It is
+not called by startup, periodic or online cleanup. Stopping the service drains
+HTTP readers and in-memory presentations; the runtime lease excludes production
+analysis and diagnostic writers.
+
+All formal completions and orchestration references are verified. Their current
+independent equivalents and every historical input/completion SHA are protected,
+including post-publication recovery results. Declared historical sources of
+failed attempts are retained. Independent proofs must have no history themselves,
+so this closure terminates at validated same-Build raw results. Unknown dependency
+shapes retain the Cycle. No formal/failed/staging directory is a candidate.
+Queued/running state, pending Builds/Runs, incomplete independent results,
+unresolved references or recovery pointers, and any nonempty staging block
+deletion. The staging barrier is global; it never retires orphan staging.
+
+Candidates and keepers are rebound to SQLite Build/Run ownership, manifest and
+original APK/bundle/exec/metadata/upload identities. Originals are verified and
+retained. Plans bind exact runtime-relative paths, complete directory/file sets,
+and every physical file SHA/size, including completion. Keeper trees are bound
+separately. Plans also bind the lifecycle snapshot digest and protected completion
+markers, and list retention/comparison reasons and missing contract fields.
+They contain private runtime identities and must stay outside Git.
+
+Completion SHA is the physical `complete.json` SHA. Raw evidence SHA covers the
+entire `line-evidence.json`. Neither is a gzip logical graph SHA or physical gzip
+descriptor. Existing published proofs and inputs are never rewritten.
+
+## Operator sequence and recovery
+
+Create a private, previously absent plan from the configured server directory:
+
+```sh
+python3 cleanup_runtime_data.py --android-independent --plan /private/tmp/reviewed-android-plan.json
+```
+
+Dry-run changes no runtime state and may run online. It is a point-in-time
+observation, not a stable live snapshot or deletion authorization. The CLI writes
+a mode-0600 temporary file, fsyncs it, atomically links it without replacing an
+existing plan, and fsyncs the parent. Missing/corrupt/truncated plans cannot
+authorize apply. Interrupted audit temporary files authorize nothing.
+
+After reviewing a **nonempty** list and obtaining explicit authorization:
+
+1. Stop writers/service and drain readers. Save a consistent operator-owned
+   DB/config/input checkpoint and an external exact candidate backup if byte-exact
+   restoration is required. Account for backup space separately.
+2. Recreate/compare the stopped-writer dry-run. Any changed state, dependency,
+   candidate, keeper or identity invalidates the old plan; review the new plan.
+3. Run the explicit command:
+
+   ```sh
+   python3 cleanup_runtime_data.py --android-independent --plan /private/tmp/reviewed-android-plan.json --apply
+   ```
+
+4. Apply locks before replanning, requires exact plan equality, preflights all
+   candidate/keeper trees, then rechecks SQLite. For each candidate,
+   `SecureRuntimeDeletion.delete_tree(..., retained_tree=...)` first isolates it,
+   rechecks its required keeper through no-follow traversal, and verifies the
+   isolated candidate immediately before removal. Keeper or candidate drift,
+   missing bytes or symlinks abort with the candidate intact in quarantine;
+   a pre-isolation keeper check cannot authorize deletion. Nonempty quarantine
+   remains for inspection and must not be blindly removed. Runtime writer
+   exclusion is held throughout these checks and removal.
+5. Verify current/previous reports, complete source details and MR provenance,
+   restart, and check health. Replanning omits already deleted directories.
+
+Restore interrupted quarantine names only under the lock after checking the full
+tree and an absent original destination. Completed deletion requires exact backup
+bytes for old-completion restoration. Retained class/source/exec support fresh
+analysis with a new identity, not byte-exact restoration of an old completion.
+Never overwrite later Runs or DB state. Source rollback can disable this selector
+and CLI without migration; deleted old-reference restoration requires its backup.
+
+Zero candidates need no stop/apply. Record zero release. Logical bytes,
+inode-deduplicated `st_blocks` and volume-free observations are distinct; do not
+infer APFS-exclusive release. Keep fixture cleanup separate from real savings and
+state missing real helper replay, future-head, UI or deployment verification.

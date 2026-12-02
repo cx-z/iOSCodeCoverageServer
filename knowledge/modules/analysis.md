@@ -136,7 +136,13 @@ Build consumers use the parsed `manifest` returned by `CoverageStore.get_build`;
 the internal SQLite `manifest_json` column is not part of that public interface.
 Projection fixtures must mirror this boundary so identity failures are exercised
 through the production store shape rather than raw database rows.
-Exact Android refs still merge independent candidates. Equal refs alone do not
+Exact Android refs still merge selected independent candidates. The report reader
+uses `storage/android_selection.py` to omit only verified later whole-Build exact
+duplicates with an earlier exact Run-superset consumer, preserving first-hit
+input/export identity even for future MR heads. Different tool/policy/structure
+versions remain incomparable. Discovery keys include all candidates; the resolver's
+existing cold computation owns selection and loading together, so warm snapshots
+and concurrent requests do not repeat selection hashes. Equal refs alone do not
 imply identical formal and MR classifications. Independent completions enter
 presentation identity, so late old-Build evidence refreshes new views while issued
 views and formal success remain immutable. Android raw inputs and this independent

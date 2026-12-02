@@ -99,7 +99,7 @@ class CoverageReportStore:
                 **loaded.get("android_evidence", {})}
 
     def get_mr_evidence_references(self, cycle_id, report):
-        """Returns independent evidence not already incorporated by the formal report."""
+        """Discover cache inputs; Android selection is deferred to cold evidence loading."""
 
         cycle_id = self._normalize_uuid(cycle_id)
         if report.get('coverage_engine') == 'jacoco':
@@ -142,7 +142,7 @@ class CoverageReportStore:
         return selected
 
     def get_mr_evidence(self, cycle_id: str, report: Mapping[str, object], independent_references=()):
-        """Loads completion-bound independent exports; unavailable entries stay local failures.
+        """Selects and loads exports inside the resolver's shared cold computation.
 
         The orchestration is revalidated against the exact supplied report pointer.
         Returned payloads remain internal and never appear in a public response.
@@ -151,13 +151,19 @@ class CoverageReportStore:
         cycle_id = self._normalize_uuid(cycle_id)
         if report.get("coverage_engine") == "jacoco":
             from ioscoverage.storage.android_evidence import load
+            from ioscoverage.storage.android_selection import selection
+            selected = selection(self.analysis_root,cycle_id,independent_references)
             evidence = []
-            for reference in independent_references:
+            for reference in selected['references']:
                 try:
                     evidence.append(load(self,cycle_id,reference))
                 except (CoverageReportError,OSError,ValueError,KeyError,TypeError):
                     evidence.append(dict(build_id=reference.get('build_id'),input_set_sha256=reference.get('input_set_sha256'),
                                          payload=None,error='evidence_unavailable'))
+            if selected['retryable']:
+                # A transient proof failure must retry even if fallback loading
+                # subsequently succeeds and the projector sees usable evidence.
+                evidence[0]['selection_retryable'] = True
             return evidence
         orchestration_sha = report.get("orchestration_input_sha256")
         if not self._is_sha256(orchestration_sha):
