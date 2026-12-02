@@ -148,3 +148,5 @@ presentation identity, so late old-Build evidence refreshes new views while issu
 views and formal success remain immutable. Android raw inputs and this independent
 result root remain outside LLVM compaction. Resource measurements and cleanup
 acceptance are recorded separately from projection semantics.
+
+New independent results use `android-independent-raw/1` in `inputs.independent_format`. The analyzer branches before formal history/diff/full-source calculation: raw facts, classification, indexes, snapshots, graph, intermediates and identifying summary remain; duplicate formal-line evidence, cumulative lines and full-source presentation are not produced. Formal still runs its own helper and full report. Formal inputs retain the producer format to derive the exact current-independent recovery identity. Legacy absence denotes full output; old results are never rewritten. Contract and rollout: `docs/android_independent_storage.md`.

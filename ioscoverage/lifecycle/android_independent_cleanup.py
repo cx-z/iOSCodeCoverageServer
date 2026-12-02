@@ -8,7 +8,8 @@ from ioscoverage.lifecycle.cleanup import RuntimeCleanupError, RuntimeDataCleane
 from ioscoverage.lifecycle.runtime_lock import RuntimeProcessLock, RuntimeLockError
 from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion, SecureDeletionError
 from ioscoverage.storage.android_evidence import references, file_identity
-from ioscoverage.storage.android_selection import metadata, selection, validate, replacement_reason, REQUIRED_OUTPUTS
+from ioscoverage.storage.android_selection import metadata, selection, validate, replacement_reason
+from ioscoverage.storage.android_independent_contract import required_outputs
 from ioscoverage.storage.reports import CoverageReportStore, CoverageReportError
 
 
@@ -116,7 +117,9 @@ class AndroidIndependentCleaner:
                     or inputs['engine'].get('jacoco_version') != '0.8.16'):
                 raise ValueError('unproven Android formal recovery result')
             markers.append(dict(relative=str(directory.relative_to(self.paths.root)),completion=file_identity(directory/'complete.json')))
-            # The current independent is a recovery/consumption dependency too.
+            # Preserve independent_format (absent on legacy full results) so
+            # current recovery binds the exact producer contract, never a guess.
+            required_outputs(inputs)
             current = identity(dict(inputs,independent=True,historical_evidence=[]))
             if current in known:
                 protected.setdefault(current,[]).append('formal_current_or_recovery')
@@ -229,7 +232,7 @@ class AndroidIndependentCleaner:
                 comparisons = [] if item is None else [dict(replacement=other['reference'],
                     reason=replacement_reason(item,other)) for other in known.values()
                     if other['inputs']['build_id']==ref['build_id'] and other is not item]
-                missing = [] if item is None else sorted(REQUIRED_OUTPUTS-item['completion']['outputs'].keys())
+                missing = [] if item is None else sorted(required_outputs(item['inputs'])-item['completion']['outputs'].keys())
                 retained.append(dict(reference=ref,reasons=why + [selected['reasons'][sha]],
                     missing_contract_outputs=missing,comparisons=comparisons))
         return dict(schema_version=1,policy='android-independent-cleanup/1',

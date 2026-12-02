@@ -40,6 +40,8 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             engine=dict(jacoco_version='0.8.16',policy='fixture',jars={'helper':'a'*64}),
             git_sha='a'*40,merge_base_sha='b'*40,target_sha_at_build='b'*40,
             independent=True,historical_evidence=[],history_policy='graph/3')
+        if getattr(self,'independent_format',None):
+            self.inputs['independent_format'] = self.independent_format
         self.snapshot = dict(cycles=[dict(id=self.cycle)],builds=[dict(id=self.build,cycle_id=self.cycle,
             manifest_json=json.dumps(manifest),manifest_sha256=identity(manifest),
             platform='android',coverage_engine='jacoco',artifact_state='ready')],runs=[],states=[])
@@ -100,6 +102,9 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             'engine/method-structure.tsv':graph,
             'source-snapshots/'+source_sha:source_text,
             'build-source-files/full.json':dict(source_text='fixed source',lines=rows)}
+        if inputs.get('independent_format'):
+            for name in ('formal-line-evidence.json','cumulative-line-coverage.json','build-source-files/full.json'):
+                values.pop(name)
         values.update(changes or {})
         for name,value in values.items():
             path = staged/name
@@ -156,6 +161,8 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
                        'line-evidence.json','source-index.json','engine/class-metadata.tsv',
                        'class-index.json','engine/method-structure.tsv','source-classification.json',
                        'build-source-files/full.json'):
+            if change == 'build-source-files/full.json' and change not in new['completion']['outputs']:
+                continue  # Raw-only contracts compare the retained source snapshot instead.
             changed = copy.deepcopy(new)
             if change in changed['inputs']:
                 if change=='runs':

@@ -98,3 +98,5 @@ next cold computation, input change or eviction, not by every warm poll.
 The offline independent cleaner invokes fresh selection, original-input binding
 and full candidate/keeper validation independently. No online cache or issued
 presentation can authorize deletion. Formal history identities are not rewritten.
+
+`android-independent-raw/1` supplies the same canonical raw, ownership, classification and actual `completed_at` to MR projection without materializing independent full-source/diff/formal copies. Formal reports and their full-source API remain complete. Full evidence SHA semantics, `mr-lines/20`, Future/cache ownership, retry and issued snapshot immutability are unchanged. See `docs/android_independent_storage.md`.

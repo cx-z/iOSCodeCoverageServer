@@ -4,6 +4,9 @@ import json
 import re
 import hashlib
 
+from ioscoverage.analysis.android.publication import identity
+from .android_independent_contract import validate_outputs,validate_snapshots
+
 
 def main_source_bindings(index):
     """Keep main-tree path ownership unique for independent and formal readers."""
@@ -59,11 +62,17 @@ def load(store,cycle_id,reference):
     directory = store.analysis_root/'android-build'/cycle_id/build_id/sha
     if file_identity(directory/'complete.json') != reference['completion']:
         raise ValueError('Android completion changed')
-    store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
+    complete = store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
     inputs = json.loads((directory/'inputs.json').read_bytes())
-    if inputs['cycle_id'] != cycle_id or inputs['build_id'] != build_id or not inputs['independent']:
+    if identity(inputs) != sha or inputs['cycle_id'] != cycle_id or inputs['build_id'] != build_id or inputs['independent'] is not True:
         raise ValueError('Android evidence ownership differs')
+    # Legacy readers remain permissive about absent old sidecars; the new raw
+    # contract must declare every required output, rather than silently degrading.
+    if 'independent_format' in inputs:
+        validate_outputs(inputs,complete['outputs'])
     index = json.loads((directory/'source-index.json').read_bytes())
+    if 'independent_format' in inputs:
+        validate_snapshots(index,complete['outputs'])
     roots = {r['source_root_id'] for r in index['roots'] if r['kind'] == 'main'}
     lines = json.loads((directory/'line-evidence.json').read_bytes())['lines']
     main = {}

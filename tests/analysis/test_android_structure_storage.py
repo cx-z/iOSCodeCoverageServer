@@ -301,7 +301,13 @@ class AndroidStructureStorageTests(unittest.TestCase):
              patch('ioscoverage.analysis.android.analyzer.classify',return_value=sidecar), \
              patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
              patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
-            independent = analyzer._analyze(snapshot,independent=True)
+            with patch.object(analyzer,'_diff',side_effect=AssertionError('independent diff ran')), \
+                    patch('ioscoverage.analysis.android.analyzer.publish_sources',side_effect=AssertionError('independent source presentation ran')):
+                independent = analyzer._analyze(snapshot,independent=True)
+            for name in ('formal-line-evidence.json','cumulative-line-coverage.json','build-source-files'):
+                self.assertFalse((independent.output_directory/name).exists())
+            for name in ('lines','per_file','changed_line_coverage_percent','build_source_files'):
+                self.assertNotIn(name,independent.summary)
             self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
             self.assertEqual(methods(independent.output_directory/'engine/method-structure.tsv'), methods(self.text))
             self.assertTrue(analyzer._analyze(snapshot,independent=True).idempotent_replay)

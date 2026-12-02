@@ -66,3 +66,5 @@ interface $-CC and initialization -IA). Actual synthetic flags and interface
 probe ID/name/count must agree; Java 11 lowered ConstantDynamic accessors still
 require exact Offline.getProbes decoding and suitable original class version.
 Unknown D8 shapes fail explicitly, without source/module exclusions.
+
+`android_independent_contract.py` owns `android-independent-raw/1` output duties. New-format loading requires canonical input identity, physical completion, graph and completion-declared frozen snapshots. Selection compares raw summaries without a diff, while legacy full pairs retain frozen diff comparison. Formats/policies never substitute implicitly; missing new duties are retryable proof failures. Formal inputs preserve `independent_format` for current recovery derivation. Complete raw export SHA and the existing cache/Future/offline proof boundaries are unchanged. See `docs/android_independent_storage.md`.

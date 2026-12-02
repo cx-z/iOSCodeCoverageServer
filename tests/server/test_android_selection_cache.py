@@ -25,6 +25,7 @@ class AndroidSelectionCacheTests(unittest.TestCase):
     def setUp(self):
         """Combine completion-valid duplicates with real fixed Git and production projection."""
         self.disk = disk_harness.AndroidIndependentCleanupTests()
+        self.disk.independent_format = getattr(self,'independent_format',None)
         self.disk.setUp()
         self.addCleanup(self.disk.doCleanups)
         self.git = git_harness.AndroidHistoryTests()

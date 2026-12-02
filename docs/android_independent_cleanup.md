@@ -20,8 +20,8 @@ in discovery order. Both results must have:
   contributors, classifications, full source details, snapshots, indexes,
   class/probe, SourceFile/SMAP, root/module and method graphs. Unknown added
   outputs must match too. Missing classification contracts remain consumers.
-- Equal frozen summary/diff after removing only completion time and normalizing
-  each result's own input-reference fields.
+- Equal frozen summary, plus legacy full diff where that contract requires it,
+  after removing only completion time and normalizing each result's own input-reference fields.
 - Valid complete output sets and actual physical SHA/size for both trees.
 
 Keeping the earlier reference preserves the existing projector's first complete
@@ -145,3 +145,7 @@ Zero candidates need no stop/apply. Record zero release. Logical bytes,
 inode-deduplicated `st_blocks` and volume-free observations are distinct; do not
 infer APFS-exclusive release. Keep fixture cleanup separate from real savings and
 state missing real helper replay, future-head, UI or deployment verification.
+
+## Raw-only independent contract
+
+New `android-independent-raw/1` pairs require retained raw/classification/index/metadata/graph/snapshot duties, without full-source, formal-line or diff presentation outputs. Whole-Build facts and summaries must still match. Legacy full output pairs retain their original comparison; full/raw and different policies cannot replace each other. Current recovery derivation preserves `inputs.independent_format`, including its absence for legacy. A missing new duty is a retryable proof failure. Details: [independent storage](android_independent_storage.md).

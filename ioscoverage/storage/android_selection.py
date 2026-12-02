@@ -5,6 +5,7 @@ import json
 from ioscoverage.analysis.android.publication import identity
 from ioscoverage.storage.android_evidence import file_identity
 from ioscoverage.storage.reports import CoverageReportError, CoverageReportStore
+from .android_independent_contract import FORMAT,required_outputs,validate_outputs,validate_snapshots
 
 
 POLICY = 'android-independent-selection/1'
@@ -14,9 +15,6 @@ POLICY = 'android-independent-selection/1'
 VARIABLE_OUTPUTS = frozenset(('inputs.json', 'summary.json', 'commands.json',
     'cumulative-line-coverage.json', 'engine/jacoco.xml', 'engine/merged.exec',
     'engine/method-lines.tsv'))
-REQUIRED_OUTPUTS = frozenset(('inputs.json', 'summary.json', 'line-evidence.json',
-    'formal-line-evidence.json', 'source-classification.json', 'source-index.json',
-    'class-index.json', 'build-chain.json', 'engine/class-metadata.tsv'))
 
 
 def metadata(root, cycle_id, reference, *, require_contract=True):
@@ -35,12 +33,15 @@ def metadata(root, cycle_id, reference, *, require_contract=True):
     outputs = complete['outputs']
     if (type(complete.get('schema_version')) is not int or complete['schema_version'] != 1
             or complete.get('status') != 'complete' or not isinstance(outputs,dict)
-            or complete.get('cycle_input_set_sha256') != sha
-            or (require_contract and not REQUIRED_OUTPUTS <= outputs.keys())):
+            or complete.get('cycle_input_set_sha256') != sha):
         raise ValueError('incomplete independent contract')
     if file_identity(directory/'inputs.json') != outputs['inputs.json']:
         raise ValueError('independent inputs changed')
     inputs = store._load_json(directory/'inputs.json')
+    if require_contract:
+        validate_outputs(inputs,outputs)
+    if inputs.get('independent_format') == FORMAT:
+        validate_snapshots(store._load_json(directory/'source-index.json'),outputs)
     if (identity(inputs) != sha or inputs.get('cycle_id') != cycle_id
             or inputs.get('build_id') != build or inputs.get('independent') is not True
             or inputs.get('historical_evidence') != [] or not isinstance(inputs.get('engine'),dict)
@@ -88,12 +89,14 @@ def validate(item, root):
         raise ValueError('unsafe independent output')
     CoverageReportStore(root,None)._validate_result_directory(directory,'complete.json',
         'cycle_input_set_sha256',item['reference']['input_set_sha256'])
+    if item['inputs'].get('independent_format') == FORMAT:
+        validate_snapshots(json.loads((directory/'source-index.json').read_bytes()),item['completion']['outputs'])
     if file_identity(directory/'complete.json') != item['reference']['completion']:
         raise ValueError('independent completion changed during validation')
 
 
 def derived_semantics(item):
-    """Compare frozen diff/summary too, ignoring only their own input ID and clock."""
+    """Compare each contract's frozen summary and any legacy diff, apart from ID/clock."""
     sha = item['reference']['input_set_sha256']
     def normalize(value):
         if isinstance(value,list):
@@ -104,8 +107,10 @@ def derived_semantics(item):
         return value
     summary = json.loads((item['directory']/'summary.json').read_bytes())
     summary.pop('completed_at',None)
-    return normalize(dict(summary=summary,lines=json.loads(
-        (item['directory']/'cumulative-line-coverage.json').read_bytes())))
+    derived = dict(summary=summary)
+    if item['inputs'].get('independent_format') != FORMAT:
+        derived['lines'] = json.loads((item['directory']/'cumulative-line-coverage.json').read_bytes())
+    return normalize(derived)
 
 
 def selection(root, cycle_id, references):
@@ -120,12 +125,14 @@ def selection(root, cycle_id, references):
         sha = ref['input_set_sha256']
         try:
             old = metadata(root,cycle_id,ref,require_contract=False)
-            if not REQUIRED_OUTPUTS <= old['completion']['outputs'].keys():
+            if ('independent_format' not in old['inputs']
+                    and not required_outputs(old['inputs']) <= old['completion']['outputs'].keys()):
                 # A declared legacy contract is incomparable, not a transient
                 # failure. A new completion identity will trigger fresh discovery.
                 reasons[sha] = 'contract_not_comparable'
                 kept.append(ref)
                 continue
+            validate_outputs(old['inputs'],old['completion']['outputs'])
             reason = 'no_comparable_replacement'
             replacement = None
             for new in items:

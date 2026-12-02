@@ -11,6 +11,7 @@ from ioscoverage.analysis.command_runner import EvidenceCommandRunner
 from ioscoverage.analysis.diff.git_diff_parser import parse_name_status_z,parse_unified_zero_patch
 from ioscoverage.storage.android_bundle import read_archive,validate_bundle
 from ioscoverage.storage.android_contract import run_matches_build
+from ioscoverage.storage.android_independent_contract import FORMAT as INDEPENDENT_FORMAT,validate_outputs,validate_snapshots
 from . import toolchain
 from .lines import normalize
 from .build_sources import publish_sources
@@ -111,6 +112,8 @@ class AndroidCycleAnalyzer:
             inputs['history_policy'] = POLICY
             inputs['structure_storage'] = FORMAT
             inputs['independent'] = independent
+            # Formal recovery derives its current independent from these same inputs.
+            inputs['independent_format'] = INDEPENDENT_FORMAT
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             result_sha = identity(inputs)
             final_cycle = (self.root / 'android-build' / cycle['id'] / build['id'] / result_sha if independent else
@@ -118,7 +121,11 @@ class AndroidCycleAnalyzer:
             final_orchestration = self.root / "cycle-latest" / cycle["id"] / result_sha
             if independent and final_cycle.exists():
                 from ioscoverage.storage.reports import CoverageReportStore
-                CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                complete = CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                validate_outputs(inputs,complete['outputs'])
+                validate_snapshots(json.loads((final_cycle/'source-index.json').read_bytes()),complete['outputs'])
+                if json.loads((final_cycle/'inputs.json').read_bytes()) != inputs:
+                    raise ValueError('published Android independent input identity differs')
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,json.loads((final_cycle/'summary.json').read_bytes()),True)
             if not independent and final_orchestration.exists():
                 from ioscoverage.storage.reports import CoverageReportStore
@@ -165,18 +172,20 @@ class AndroidCycleAnalyzer:
                 instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
             from .history import inherit,publish_snapshots
             publish_snapshots(staging,bundle)
-            formal_evidence = inherit(bundle,evidence,staging/'engine/method-structure.tsv',historical,
-                (staging/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
-            write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
-            lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
-            completed_at = datetime.now(timezone.utc).isoformat()
             summary = dict(status="complete",coverage_engine="jacoco",platform="android",cycle_id=cycle["id"],current_build_id=build["id"],
-                cycle_input_set_sha256=result_sha,completed_at=completed_at,lines=counts,per_file=per_file,
-                changed_line_coverage_percent=(100*counts["covered"]/counts["measurable"] if counts["measurable"] else None))
+                cycle_input_set_sha256=result_sha)
             summary['variant'] = manifest['variant']
-            summary['build_source_files'] = publish_sources(staging,bundle,formal_evidence,exclusions)
+            if not independent:
+                formal_evidence = inherit(bundle,evidence,staging/'engine/method-structure.tsv',historical,
+                    (staging/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
+                write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
+                lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
+                summary.update(lines=counts,per_file=per_file,
+                    changed_line_coverage_percent=(100*counts['covered']/counts['measurable'] if counts['measurable'] else None),
+                    build_source_files=publish_sources(staging,bundle,formal_evidence,exclusions))
+                write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
+            summary['completed_at'] = datetime.now(timezone.utc).isoformat()
             write(staging / "summary.json",summary)
-            write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
             compress(staging/'engine/method-structure.tsv')
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
             if independent:

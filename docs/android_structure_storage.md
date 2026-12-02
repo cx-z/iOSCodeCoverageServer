@@ -98,3 +98,5 @@ before choosing an old-server rollback; budget the extra disk and analysis cost.
 An operator may instead restore the complete stopped-writer snapshot and isolate
 post-snapshot inputs for controlled replay. Never edit a completion, rewrite an
 old published result or decompress in place to imitate an old identity.
+
+Independent result duties may separately use `android-independent-raw/1`; see [independent storage](android_independent_storage.md). That version omits presentation copies only. Graph physical/logical identity, gzip completeness, history and legacy TSV decoding remain unchanged.
