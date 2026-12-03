@@ -2,6 +2,8 @@
 
 
 FORMAT = 'android-independent-raw/1'
+INTERMEDIATE_STORAGE = 'android-consumed-intermediates/1'
+CONSUMED_OUTPUTS = frozenset(('engine/method-lines.tsv', 'engine/jacoco.xml'))
 RAW_OUTPUTS = frozenset(('inputs.json', 'summary.json', 'line-evidence.json',
     'source-classification.json', 'source-index.json', 'class-index.json',
     'build-chain.json', 'engine/class-metadata.tsv'))
@@ -10,17 +12,31 @@ LEGACY_OUTPUTS = RAW_OUTPUTS | {'formal-line-evidence.json', 'cumulative-line-co
 
 def required_outputs(inputs):
     """Absent format means legacy full output; unknown contracts cannot prove reuse."""
-    if 'independent_format' not in inputs:
-        return LEGACY_OUTPUTS
-    if inputs['independent_format'] != FORMAT:
+    if 'independent_format' in inputs and inputs['independent_format'] != FORMAT:
         raise ValueError('unsupported Android independent format')
-    return RAW_OUTPUTS
+    required = RAW_OUTPUTS if 'independent_format' in inputs else LEGACY_OUTPUTS
+    if 'intermediate_storage' in inputs:
+        if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
+            raise ValueError('unsupported Android intermediate storage')
+        required = required | {'engine/merged.exec'}
+    return required
+
+
+def validate_intermediates(inputs, outputs):
+    """An explicit consumed policy forbids mirrors; absence preserves old duties."""
+    if 'intermediate_storage' not in inputs:
+        return
+    if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
+        raise ValueError('unsupported Android intermediate storage')
+    if CONSUMED_OUTPUTS & outputs.keys() or 'engine/merged.exec' not in outputs:
+        raise ValueError('invalid Android consumed intermediate outputs')
 
 
 def validate_outputs(inputs, outputs):
     """Require raw duties and reject presentation output under the new contract."""
     if not required_outputs(inputs) <= outputs.keys():
         raise ValueError('incomplete Android independent outputs')
+    validate_intermediates(inputs, outputs)
     if inputs.get('independent_format') == FORMAT and any(
             name in ('formal-line-evidence.json', 'cumulative-line-coverage.json')
             or name.startswith('build-source-files/') for name in outputs):

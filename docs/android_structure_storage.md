@@ -102,3 +102,9 @@ old published result or decompress in place to imitate an old identity.
 
 Independent result duties may separately use `android-independent-raw/1`; see [independent storage](android_independent_storage.md). That independent version omits presentation copies. Formal may separately use
 `android-formal-raw-reference/1` to consume its exact completed current raw. Graph physical/logical identity, gzip completeness, history and legacy TSV decoding remain unchanged.
+
+
+A06a's separate `android-consumed-intermediates/1` policy removes only staged
+method-lines/XML after consumption and fsync. It does not alter graph gzip,
+logical descriptor, legacy decoding or history proof. See
+[consumed intermediates](android_consumed_intermediates.md).

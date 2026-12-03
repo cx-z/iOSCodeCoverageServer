@@ -75,3 +75,11 @@ completion; raw-complete MR provenance uses the full raw export and its actual
 independent input, separate from formal inherited decisions. Formal fixed data and
 full-source materialization remain local. Missing bound external raw rejects the
 formal read; no completion or historical identity is rewritten for recovery.
+
+
+Android consumed-intermediate storage is explicit in immutable inputs. Only private
+staging may lose method-lines/XML after raw/classification facts are fsynced;
+new success declares the retained set. Old completion-declared outputs remain
+mandatory. The trim policy is preserved in formal current-raw derivation and
+non-Run selection identity; it cannot authorize cross-policy substitution or
+in-place mutation. Merged exec and original inputs remain retained.

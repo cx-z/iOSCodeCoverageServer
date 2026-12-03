@@ -21,6 +21,7 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
         """Use real raw completions and original-input binding in an isolated root."""
         self.f = fixture.AndroidIndependentCleanupTests()
         self.f.independent_format = RAW_FORMAT
+        self.f.intermediate_storage = getattr(self,'intermediate_storage',None)
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
         self.store = CoverageReportStore(self.f.paths.analysis_dir,None)

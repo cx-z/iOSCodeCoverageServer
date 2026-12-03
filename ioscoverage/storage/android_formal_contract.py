@@ -2,7 +2,7 @@
 
 from ioscoverage.analysis.android.publication import identity
 from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTPUTS,
-    validate_outputs as validate_independent_outputs,validate_snapshots)
+    validate_outputs as validate_independent_outputs,validate_snapshots,validate_intermediates)
 
 
 FORMAT = 'android-formal-raw-reference/1'
@@ -11,6 +11,7 @@ FORMAT = 'android-formal-raw-reference/1'
 def validate_outputs(inputs, outputs):
     """Keep formal duties explicit while canonical raw lives only in independent."""
     current_inputs(inputs)
+    validate_intermediates(inputs, outputs)
     required = (RAW_OUTPUTS - {'line-evidence.json'}) | {
         'commands.json','formal-line-evidence.json','cumulative-line-coverage.json'}
     if not required <= outputs.keys() or 'line-evidence.json' in outputs:

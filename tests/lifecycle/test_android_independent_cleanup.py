@@ -42,6 +42,8 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             independent=True,historical_evidence=[],history_policy='graph/3')
         if getattr(self,'independent_format',None):
             self.inputs['independent_format'] = self.independent_format
+        if getattr(self,'intermediate_storage',None):
+            self.inputs['intermediate_storage'] = self.intermediate_storage
         self.snapshot = dict(cycles=[dict(id=self.cycle)],builds=[dict(id=self.build,cycle_id=self.cycle,
             manifest_json=json.dumps(manifest),manifest_sha256=identity(manifest),
             platform='android',coverage_engine='jacoco',artifact_state='ready')],runs=[],states=[])
@@ -99,11 +101,17 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             'cumulative-line-coverage.json':dict(input_set_sha256=identity(inputs)),
             'commands.json':dict(stage=str(staged)),
             'engine/class-metadata.tsv':'A\tQS5qYXZh\t\n',
+            'engine/merged.exec':'merged fixture',
+            'engine/method-lines.tsv':'legacy method counters',
+            'engine/jacoco.xml':'legacy method XML',
             'engine/method-structure.tsv':graph,
             'source-snapshots/'+source_sha:source_text,
             'build-source-files/full.json':dict(source_text='fixed source',lines=rows)}
         if inputs.get('independent_format'):
             for name in ('formal-line-evidence.json','cumulative-line-coverage.json','build-source-files/full.json'):
+                values.pop(name)
+        if inputs.get('intermediate_storage'):
+            for name in ('engine/method-lines.tsv','engine/jacoco.xml'):
                 values.pop(name)
         values.update(changes or {})
         for name,value in values.items():

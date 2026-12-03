@@ -119,3 +119,16 @@ Formal generation parses completion-verified Android canonical raw with the same
 capacity as independent evidence loading. The 128 MiB ordinary report-metadata
 bound does not apply to that raw file; metadata limits and physical raw SHA/size
 verification remain unchanged.
+
+
+New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.
+The helper still emits method-lines/XML in private staging; normalization and
+classification freeze raw counters/contributors and source-bound decisions before
+fsynced staged pruning and atomic success publication. New completions omit only
+those two files; merged exec and all compiler/source/history duties remain.
+Readers validate this policy through the existing independent/formal contracts.
+Selection compares the full non-Run identity, so different trim policies cannot
+substitute. Current-raw derivation preserves it, and offline cleanup protects exact
+formal/history/recovery dependencies without an online cache. Old declared files
+remain mandatory; no old completion is rewritten. See
+`docs/android_consumed_intermediates.md` for consumption and rollback boundaries.

@@ -166,3 +166,17 @@ A formal-referenced keeper may replace an otherwise unreferenced later duplicate
 being a keeper does not make the keeper deletable. Nonempty plans, original-input
 binding, offline reproof and post-isolation keeper verification remain required.
 Report-only raw verification is not a full offline proof or deletion authority.
+
+
+## Consumed-intermediate policy
+
+`inputs.intermediate_storage: android-consumed-intermediates/1` omits only
+method-lines/XML from new successful independent/formal outputs. Shared contracts
+require retained merged exec and reject unknown policies or intermediate mirrors.
+Full non-Run identity comparison keeps old/new trim policies incomparable, while
+same-policy nonempty exact-fact selection and offline deletion remain supported.
+Current-raw recovery preserves the policy; every surviving formal/history/failed
+attempt still protects its exact completion/input/export. Absent policy continues
+full physical verification of its own declared XML/TSV. No old directory is edited
+and online caches remain unusable as offline deletion authority. See
+[consumption boundary](android_consumed_intermediates.md).

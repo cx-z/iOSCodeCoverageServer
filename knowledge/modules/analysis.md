@@ -150,3 +150,16 @@ result root remain outside LLVM compaction. Resource measurements and cleanup
 acceptance are recorded separately from projection semantics.
 
 New independent results use `android-independent-raw/1` in `inputs.independent_format`. The analyzer branches before formal history/diff/full-source calculation: raw facts, classification, indexes, snapshots, graph, intermediates and identifying summary remain; duplicate formal-line evidence, cumulative lines and full-source presentation are not produced. Formal uses `android-formal-raw-reference/1`: the exact completed current independent supplies canonical raw without another helper call or local raw copy. Formal still produces complete history, diff and full-source details, retaining local fixed-data/intermediate copies. Recovery strips formal-only format/reference fields before deriving and verifying the exact independent input; legacy derivation is unchanged. Legacy absence denotes full output; old results are never rewritten. Contract and rollout: `docs/android_independent_storage.md`.
+
+
+New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.
+The helper still emits method-lines/XML in private staging; normalization and
+classification freeze raw counters/contributors and source-bound decisions before
+fsynced staged pruning and atomic success publication. New completions omit only
+those two files; merged exec and all compiler/source/history duties remain.
+Readers validate this policy through the existing independent/formal contracts.
+Selection compares the full non-Run identity, so different trim policies cannot
+substitute. Current-raw derivation preserves it, and offline cleanup protects exact
+formal/history/recovery dependencies without an online cache. Old declared files
+remain mandatory; no old completion is rewritten. See
+`docs/android_consumed_intermediates.md` for consumption and rollback boundaries.

@@ -11,7 +11,8 @@ from ioscoverage.analysis.command_runner import EvidenceCommandRunner
 from ioscoverage.analysis.diff.git_diff_parser import parse_name_status_z,parse_unified_zero_patch
 from ioscoverage.storage.android_bundle import read_archive,validate_bundle
 from ioscoverage.storage.android_contract import run_matches_build
-from ioscoverage.storage.android_independent_contract import FORMAT as INDEPENDENT_FORMAT,validate_outputs,validate_snapshots
+from ioscoverage.storage.android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,
+    INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS,validate_outputs,validate_snapshots)
 from . import toolchain
 from .lines import normalize
 from .build_sources import publish_sources
@@ -114,6 +115,7 @@ class AndroidCycleAnalyzer:
             inputs['independent'] = independent
             # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
+            inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             from ioscoverage.storage.reports import CoverageReportStore
             from ioscoverage.storage.android_formal_contract import FORMAT as FORMAL_FORMAT,resolve,validate_outputs as validate_formal_outputs
@@ -190,8 +192,8 @@ class AndroidCycleAnalyzer:
                 from .history import publish_snapshots
                 publish_snapshots(staging,bundle)
             else:
-                # Fixed data/intermediates remain local in A02b; only canonical
-                # raw is external. A03/A06 ownership changes are separate work.
+                # Retained fixed data stays local; consumed XML/TSV are absent
+                # from the verified raw contract. No helper runs for formal.
                 for name in raw['completion']['outputs']:
                     if name in ('inputs.json','summary.json','commands.json','line-evidence.json'):
                         continue
@@ -223,6 +225,14 @@ class AndroidCycleAnalyzer:
             write(staging / "summary.json",summary)
             if independent:
                 compress(staging/'engine/method-structure.tsv')
+                # Freeze all facts before pruning only this private invocation.
+                # Publication below fsyncs the retained set before atomic rename.
+                sync_result(staging)
+                for name in sorted(CONSUMED_OUTPUTS):
+                    (staging/name).unlink()
+                outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
+                validate_outputs(inputs,outputs)
+                validate_snapshots(json.loads(bundle['source-index.json']),outputs)
             else:
                 # Recheck the persistent dependency at the publication boundary.
                 resolve(store,inputs)

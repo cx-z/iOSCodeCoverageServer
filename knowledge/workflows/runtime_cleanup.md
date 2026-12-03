@@ -85,3 +85,16 @@ to validate. All surviving formal/orchestration, historical and failed-attempt
 dependencies remain protected; a missing explicit current raw blocks the Cycle.
 Legacy full/raw-1 formal derivation remains unchanged. No online cache authorizes
 this proof or deletion; candidate/keeper trees still revalidate after isolation.
+
+
+New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.
+The helper still emits method-lines/XML in private staging; normalization and
+classification freeze raw counters/contributors and source-bound decisions before
+fsynced staged pruning and atomic success publication. New completions omit only
+those two files; merged exec and all compiler/source/history duties remain.
+Readers validate this policy through the existing independent/formal contracts.
+Selection compares the full non-Run identity, so different trim policies cannot
+substitute. Current-raw derivation preserves it, and offline cleanup protects exact
+formal/history/recovery dependencies without an online cache. Old declared files
+remain mandatory; no old completion is rewritten. See
+`docs/android_consumed_intermediates.md` for consumption and rollback boundaries.

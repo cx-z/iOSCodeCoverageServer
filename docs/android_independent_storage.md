@@ -23,7 +23,8 @@ physical SHA/size verification remain unchanged.
 | `build-source-files/*.json`, `summary.build_source_files` | Formal `reports.get_file`; legacy selection comparison | Do not calculate or write for new independent |
 | `formal-line-evidence.json` | Formal producer; legacy selection compares bytes; history/MR use raw instead | Do not write the no-history duplicate for new independent |
 | `cumulative-line-coverage.json`, summary `lines`, `per_file`, percentage | Formal report reader; legacy selection compares frozen diff | Do not run independent `_diff` or write its display results |
-| XML, method-lines and merged exec | Helper/normalization/classification | Retain; intermediate trimming is a separate change |
+| XML and method-lines | Helper/normalization/classification | Generate and fully consume in staging; `android-consumed-intermediates/1` omits them from new success |
+| merged exec | Same-Build helper diagnostics | Retain; later A06 subitems may evaluate cache policy |
 
 The branch precedes formal history/diff/full-source calculation. Files are never
 produced merely to be hidden or deleted later. Formal consumes the verified current independent raw and publishes its own
@@ -105,9 +106,10 @@ No current Build still means independent-only publication followed by the existi
 selection failure, never a fabricated formal success. Direct internal `_analyze`
 formal calls require the independent to have already been published.
 
-Formal retains copies of fixed data and helper intermediates (including XML,
-method-lines and merged exec) in this step. There is no A03 fixed-object layer,
-A04 decision-table representation, A05 lazy source materialization or A06 trimming.
+Formal retains copies of fixed data and merged exec. A06a separately versions
+consumed XML/method-lines omission with `inputs.intermediate_storage`; see
+[consumed intermediates](android_consumed_intermediates.md). There is no A03
+fixed-object layer, A04 decision-table representation or A05 lazy source materialization.
 The full formal decision representation may repeat counters needed by its existing
 contract; only the separate canonical raw file is externalized here.
 

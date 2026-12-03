@@ -256,7 +256,14 @@ class AndroidStructureStorageTests(unittest.TestCase):
         from ioscoverage.storage.reports import MAX_REPORT_JSON_BYTES
         self._assert_analyzer_publication_and_replay(MAX_REPORT_JSON_BYTES+1)
 
-    def _assert_analyzer_publication_and_replay(self, raw_size=None):
+    def test_missing_or_malformed_intermediates_fail_before_success(self):
+        """Consumption must finish before a trimmed completion can be issued."""
+        for name in ('method-lines.tsv','jacoco.xml'):
+            for damage in ('missing','truncate','corrupt'):
+                with self.subTest(name=name,damage=damage):
+                    self._assert_analyzer_publication_and_replay(damaged=(name,damage))
+
+    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None):
         """Run the same publication flow with ordinary or oversized canonical raw."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
@@ -301,8 +308,15 @@ class AndroidStructureStorageTests(unittest.TestCase):
             (engine/'method-structure.tsv').write_text(self.text)
             (engine/'class-metadata.tsv').write_text('Owner\tT3duZXIuamF2YQ==\t\n')
             (engine/'method-lines.tsv').write_text('class\tsource\tmethod\tline\tcovered\tmissed\nOwner\tOwner.java\tsample()I\t1\t1\t0\n')
+            (engine/'jacoco.xml').write_text('<report><package name=""><class name="Owner"><method name="sample" desc="()I"><counter type="INSTRUCTION" covered="1" missed="0"/></method></class></package></report>')
+            (engine/'merged.exec').write_bytes(b'merged exec fixture')
+            if damaged:
+                name,damage = damaged
+                path = engine/name
+                if damage=='missing':path.unlink()
+                elif damage=='truncate':path.write_bytes(path.read_bytes()[:8])
+                else:path.write_bytes(b'corrupt')
             return SimpleNamespace(returncode=0)
-        sidecar = dict(schema_version=1,policy='android-source-classification/2',files=[])
         def write_output(path, value):
             """Pad only private staged raw before completion binds its exact bytes."""
             write(path,value)
@@ -318,10 +332,15 @@ class AndroidStructureStorageTests(unittest.TestCase):
              patch('ioscoverage.analysis.android.analyzer.validate_bundle'), \
              patch('ioscoverage.analysis.android.analyzer.read_archive',return_value=bundle), \
              patch.object(config.__class__, 'project_repository',return_value=None), \
-             patch('ioscoverage.analysis.android.analyzer.classify',return_value=sidecar), \
              patch('ioscoverage.analysis.android.analyzer.write',side_effect=write_output), \
              patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
              patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
+            if damaged:
+                with self.assertRaises(CycleAnalysisOrchestrationError):
+                    analyzer._analyze(snapshot,independent=True)
+                self.assertFalse(list((self.root/'analysis/android-build'/cycle).glob('*/*/complete.json')))
+                damaged = None
+                invoked.reset_mock()
             with patch.object(analyzer,'_diff',side_effect=AssertionError('independent diff ran')), \
                     patch('ioscoverage.analysis.android.analyzer.publish_sources',side_effect=AssertionError('independent source presentation ran')):
                 independent = analyzer._analyze(snapshot,independent=True)
@@ -347,6 +366,14 @@ class AndroidStructureStorageTests(unittest.TestCase):
             formal_directory = formal_directories[0].parent
             self.assertFalse((formal_directory/'line-evidence.json').exists())
             formal_inputs = json.loads((formal_directory/'inputs.json').read_bytes())
+            from ioscoverage.storage.android_independent_contract import INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS
+            for directory in (independent.output_directory,formal_directory):
+                self.assertEqual(json.loads((directory/'inputs.json').read_bytes())['intermediate_storage'],INTERMEDIATE_STORAGE)
+                complete = json.loads((directory/'complete.json').read_bytes())
+                for name in CONSUMED_OUTPUTS:
+                    self.assertNotIn(name,complete['outputs'])
+                    self.assertFalse((directory/name).exists())
+                self.assertEqual((directory/'engine/merged.exec').read_bytes(),b'merged exec fixture')
             self.assertEqual(formal_inputs['current_raw']['export'],file_identity(independent.output_directory/'line-evidence.json'))
             self.assertEqual(json.loads((formal_directory/'formal-line-evidence.json').read_bytes())['lines'],
                 json.loads((independent.output_directory/'line-evidence.json').read_bytes())['lines'])

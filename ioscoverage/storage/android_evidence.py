@@ -68,10 +68,10 @@ def load(store,cycle_id,reference):
         raise ValueError('Android evidence ownership differs')
     # Legacy readers remain permissive about absent old sidecars; the new raw
     # contract must declare every required output, rather than silently degrading.
-    if 'independent_format' in inputs:
+    if 'independent_format' in inputs or 'intermediate_storage' in inputs:
         validate_outputs(inputs,complete['outputs'])
     index = json.loads((directory/'source-index.json').read_bytes())
-    if 'independent_format' in inputs:
+    if 'independent_format' in inputs or 'intermediate_storage' in inputs:
         validate_snapshots(index,complete['outputs'])
     roots = {r['source_root_id'] for r in index['roots'] if r['kind'] == 'main'}
     lines = json.loads((directory/'line-evidence.json').read_bytes())['lines']
