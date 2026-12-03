@@ -46,3 +46,8 @@ the bounded presentation cache key. Full selection and evidence loading run only
 inside its existing shared cold-owner Future/semaphore; transient selection errors
 use the same 15-second retry as degraded projections. This cache owns immutable
 views only and is never a deletion authority for offline Android cleanup.
+For fixed-reference formal, schema-2 resolution also defers external raw/fixed
+verification from its local report-reference discovery to that same cold snapshot
+owner. Warm refreshes do not repeat graph decoding before cache lookup. Schema 1
+and direct report/file APIs retain complete validation; no separate proof cache
+or persistent contract is introduced.

@@ -6,6 +6,15 @@ from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTP
 
 
 FORMAT = 'android-formal-raw-reference/1'
+FIXED_FORMAT = 'android-formal-fixed-reference/1'
+FIXED_OUTPUTS = frozenset(('source-index.json','class-index.json','build-chain.json',
+    'engine/class-metadata.tsv','engine/method-structure.tsv',
+    'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'))
+
+
+def is_fixed_output(name):
+    """Only contract-owned roles may resolve through the exact current raw owner."""
+    return name in FIXED_OUTPUTS or name.startswith('source-snapshots/')
 
 
 def validate_outputs(inputs, outputs):
@@ -14,6 +23,10 @@ def validate_outputs(inputs, outputs):
     validate_intermediates(inputs, outputs)
     required = (RAW_OUTPUTS - {'line-evidence.json'}) | {
         'commands.json','formal-line-evidence.json','cumulative-line-coverage.json'}
+    if inputs['formal_format'] == FIXED_FORMAT:
+        required -= FIXED_OUTPUTS
+        if any(is_fixed_output(name) for name in outputs):
+            raise ValueError('unexpected Android formal fixed-data mirror')
     if not required <= outputs.keys() or 'line-evidence.json' in outputs:
         raise ValueError('incomplete Android formal reference outputs')
 
@@ -26,7 +39,7 @@ def current_inputs(inputs):
     """
     result = dict(inputs, independent=True, historical_evidence=[])
     if 'formal_format' in inputs or 'current_raw' in inputs:
-        if (inputs.get('formal_format') != FORMAT or 'current_raw' not in inputs
+        if (inputs.get('formal_format') not in (FORMAT,FIXED_FORMAT) or 'current_raw' not in inputs
                 or inputs.get('independent_format') != INDEPENDENT_FORMAT
                 or inputs.get('independent') is not False):
             raise ValueError('unsupported Android formal raw reference')
@@ -41,9 +54,9 @@ def resolve(store, inputs, *, full=True):
     The returned completion's export descriptor covers the entire canonical raw
     file. It is never the input hash, completion hash or graph logical hash.
     Writers and offline cleanup verify the complete independent output set.
-    Formal report reads verify only the external inputs/completion/raw bytes:
-    their fixed-data copies already belong to the verified formal completion.
-    This adds no full independent/selection scan outside MR's cold owner.
+    Legacy raw-reference reads keep fixed duties local. Fixed-reference reads
+    also verify every external fixed role and the logical graph, without running
+    selection or validating unrelated independent-only outputs.
     """
     from .android_evidence import file_identity
     expected = current_inputs(inputs)
@@ -76,6 +89,31 @@ def resolve(store, inputs, *, full=True):
         validate_snapshots(store._load_json(directory/'source-index.json'),outputs)
     elif file_identity(directory/'line-evidence.json') != ref['export']:
         raise ValueError('Android formal raw export changed')
+    if inputs['formal_format'] == FIXED_FORMAT:
+        # The physical completion already binds each role's SHA/size. Do not
+        # duplicate thousands of descriptors inside formal inputs or follow paths
+        # supplied by a caller. Only fixed sibling roles and digest snapshots exist.
+        index = store._load_json(directory/'source-index.json')
+        validate_snapshots(index,outputs)
+        snapshots = {'source-snapshots/'+s['sha256'] for s in index['files']}
+        roles = {name for name in outputs if is_fixed_output(name)}
+        if roles - FIXED_OUTPUTS != snapshots:
+            raise ValueError('Android fixed snapshot inventory differs')
+        for name in roles:
+            safe = store._safe_relative_name(name)
+            if (directory/safe).parent.is_symlink():
+                raise ValueError('unsafe Android fixed role ancestry')
+            if not full and file_identity(directory/safe) != outputs[name]:
+                raise ValueError('Android fixed output changed')
+            if name in snapshots and outputs[name]['sha256'] != name.split('/')[1]:
+                raise ValueError('Android fixed source identity differs')
+        from ioscoverage.analysis.android.structure_storage import FORMAT as GRAPH_FORMAT,rows
+        if 'structure_storage' in actual and (actual['structure_storage'] != GRAPH_FORMAT
+                or 'engine/method-structure.tsv' in outputs):
+            raise ValueError('Android fixed graph representation differs')
+        # Exhaust the bounded codec, including gzip EOF/CRC and logical SHA/size.
+        for _ in rows(directory/'engine/method-structure.tsv'):
+            pass
     if file_identity(directory/'complete.json') != ref['completion']:
         raise ValueError('Android formal raw completion changed during validation')
     return dict(directory=directory,inputs=actual,completion=complete,reference=ref)

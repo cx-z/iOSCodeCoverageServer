@@ -34,7 +34,7 @@ class AndroidStrictPresentationTests(unittest.TestCase):
             get_mr_report_snapshot=lambda cycle,report:copy.deepcopy(self.formal))
         self.resolver = MergeRequestCoverageResolver(gitlab,
             SimpleNamespace(get_build=lambda key:copy.deepcopy(self.f.builds[key])),None,reports)
-        self.resolver.resolve = lambda url:dict(cycle=dict(id=self.f.cycle),
+        self.resolver.resolve = lambda url,**kwargs:dict(cycle=dict(id=self.f.cycle),
             report=self.resolver._report_document(self.f.cycle,self.report,self.diff),
             analysis=dict(status='succeeded'),mr=dict(diff=self.diff))
 

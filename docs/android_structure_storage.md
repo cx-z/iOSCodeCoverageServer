@@ -10,7 +10,9 @@ iOS retained baselines and cumulative-line schema 2 are unchanged.
 
 ## Identity and reading
 
-Each new independent or formal result contains these fixed sibling paths:
+Each new independent contains these fixed sibling paths. Legacy local formal
+keeps its copies; new `android-formal-fixed-reference/1` resolves these siblings
+in its exact current independent, without local copies:
 
 ```text
 engine/method-structure.tsv.gz

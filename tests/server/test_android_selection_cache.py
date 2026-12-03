@@ -68,12 +68,13 @@ class AndroidSelectionCacheTests(unittest.TestCase):
             coverage_engine='jacoco',allowed_application_ids=['fixture'])]))
         self.url = 'https://git.example.test/fixture/android/merge_requests/18/diffs'
         self.store.get_report = lambda cycle:copy.deepcopy(self.report)
+        self.store.get_mr_report_reference = self.store.get_report
         self.store.get_mr_report_snapshot = lambda *args:dict(files=[],details={},summary=counts([],coverage_available=True),
             source_bindings={'A.java':dict(source_root_id='main',module_id=':app')})
         self.resolver = MergeRequestCoverageResolver(
             SimpleNamespace(project_registry=registry,fetch_version_refs=lambda *args:dict(self.diff)),
             SimpleNamespace(get_build=lambda key:copy.deepcopy(public_build)),None,self.store)
-        self.resolver.resolve = lambda *args:dict(cycle=dict(id=self.disk.cycle),
+        self.resolver.resolve = lambda *args,**kwargs:dict(cycle=dict(id=self.disk.cycle),
             report=self.resolver._report_document(self.disk.cycle,self.report,self.diff),
             analysis=dict(status='succeeded'),mr=dict(diff=self.diff))
 

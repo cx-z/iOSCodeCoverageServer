@@ -29,12 +29,16 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
     def formal(self, raw, historical=()):
         """Publish full formal duties with an explicit external raw completion."""
         inputs = json.loads((raw/'inputs.json').read_bytes())
-        inputs.update(independent=False,historical_evidence=list(historical),formal_format=FORMAT,
+        inputs.update(independent=False,historical_evidence=list(historical),formal_format=getattr(self,'formal_format',FORMAT),
             current_raw=dict(build_id=self.f.build,input_set_sha256=raw.name,
                 completion=file_identity(raw/'complete.json'),export=file_identity(raw/'line-evidence.json')))
         staged = self.f.paths.analysis_dir/('formal-fixture-'+uuid.uuid4().hex)
         staged.mkdir()
         for path in raw.rglob('*'):
+            if getattr(self,'formal_format',FORMAT) != FORMAT:
+                from ioscoverage.storage.android_formal_contract import is_fixed_output
+                if is_fixed_output(path.relative_to(raw).as_posix()):
+                    continue
             if path.is_file() and path.name not in ('inputs.json','summary.json','commands.json','line-evidence.json','complete.json'):
                 target = staged/path.relative_to(raw)
                 target.parent.mkdir(parents=True,exist_ok=True)
@@ -149,7 +153,7 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
     def test_failed_attempt_retains_its_current_raw(self):
         """Unpublished derivations retain the raw identity needed for diagnosis."""
         inputs = json.loads((self.f.old/'inputs.json').read_bytes())
-        inputs.update(independent=False,formal_format=FORMAT,current_raw=dict(build_id=self.f.build,
+        inputs.update(independent=False,formal_format=getattr(self,'formal_format',FORMAT),current_raw=dict(build_id=self.f.build,
             input_set_sha256=self.f.old.name,completion=file_identity(self.f.old/'complete.json'),
             export=file_identity(self.f.old/'line-evidence.json')))
         failed = self.f.paths.analysis_dir/'.failed/attempt'

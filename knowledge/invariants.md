@@ -67,13 +67,21 @@ These rules are ordinary-task stop conditions. A change that needs to violate on
 
 Android new analyzable input and its generation request commit atomically in one SQLite transaction. Post-rename orphan recovery accepts only exact byte/path identity, re-fsyncs input and never overwrites a conflicting orphan. Intrinsic AGP exclusions are server-owned and explicitly indexed; they are not user-selected module exclusions.
 
-New Android formal results use `android-formal-raw-reference/1` to consume the exact
-durable current independent raw once per Build/actual Run-set/tool-policy identity.
+Android formal raw-reference contracts consume the exact
+durable current independent raw for their exact Build/actual Run-set/tool-policy identity.
 Formal-only format/reference fields do not enter independent identity derivation.
 All retained formal/history/recovery dependencies protect the exact independent
 completion; raw-complete MR provenance uses the full raw export and its actual
-independent input, separate from formal inherited decisions. Formal fixed data and
-full-source materialization remain local. Missing bound external raw rejects the
+independent input, separate from formal inherited decisions. Legacy raw-reference formal fixed data and
+all full-source materialization remain local. New
+`android-formal-fixed-reference/1` also binds fixed roles through that same exact
+completion; missing/damaged fixed roles or logical graph reject its read. It
+protects the entire independent, without cross-Run independent sharing.
+MR-only local identity discovery does not validate external fixed-reference
+data or authorize deletion. The existing Future/two cold slots own that full
+validation before a new MR snapshot is issued; hot refreshes retain frozen
+contents. Direct report/file and schema-1 reads keep full validation.
+Missing bound external raw rejects the
 formal read; no completion or historical identity is rewritten for recovery.
 
 

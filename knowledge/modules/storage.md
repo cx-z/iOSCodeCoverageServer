@@ -81,3 +81,16 @@ substitute. Current-raw derivation preserves it, and offline cleanup protects ex
 formal/history/recovery dependencies without an online cache. Old declared files
 remain mandatory; no old completion is rewritten. See
 `docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+
+
+`android_formal_contract.py` also owns `android-formal-fixed-reference/1`: the
+same exact current-raw physical completion binds the allowed external fixed roles.
+New formal forbids local fixed mirrors; direct report/file and cold MR snapshot
+reads verify all external fixed SHA/size, snapshot inventory and logical graph
+before using its source index. MR-only `get_mr_report_reference` discovers local
+completion/input identity and output duties; it defers new fixed-reference
+external reads to `get_mr_report_snapshot` under the resolver's existing Future
+and two cold slots. Warm views reuse only their frozen contents. This reference
+is not a validated formal report or offline proof. Legacy formats retain their
+existing checks. No separate validation cache or selection proof runs in the
+formal reader. See `docs/android_formal_fixed_storage.md`.

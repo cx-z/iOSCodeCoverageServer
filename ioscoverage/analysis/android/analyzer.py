@@ -118,7 +118,7 @@ class AndroidCycleAnalyzer:
             inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             from ioscoverage.storage.reports import CoverageReportStore
-            from ioscoverage.storage.android_formal_contract import FORMAT as FORMAL_FORMAT,resolve,validate_outputs as validate_formal_outputs
+            from ioscoverage.storage.android_formal_contract import FIXED_FORMAT as FORMAL_FORMAT,resolve,is_fixed_output,validate_outputs as validate_formal_outputs
             store = CoverageReportStore(self.root,None)
             raw = None
             if not independent:
@@ -192,10 +192,10 @@ class AndroidCycleAnalyzer:
                 from .history import publish_snapshots
                 publish_snapshots(staging,bundle)
             else:
-                # Retained fixed data stays local; consumed XML/TSV are absent
-                # from the verified raw contract. No helper runs for formal.
+                # Only invocation-local duties are copied. Fixed roles resolve
+                # through the exact verified current raw, never a latest pointer.
                 for name in raw['completion']['outputs']:
-                    if name in ('inputs.json','summary.json','commands.json','line-evidence.json'):
+                    if name in ('inputs.json','summary.json','commands.json','line-evidence.json') or is_fixed_output(name):
                         continue
                     target = staging/name
                     target.parent.mkdir(parents=True,exist_ok=True)
@@ -204,6 +204,10 @@ class AndroidCycleAnalyzer:
                 # report metadata limit; resolve already verified its full bytes.
                 evidence = json.loads((raw['directory']/'line-evidence.json').read_bytes())['lines']
                 classification = store._load_json(staging/'source-classification.json')
+                bundle = {name:(raw['directory']/name).read_bytes() for name in
+                          ('source-index.json','class-index.json','build-chain.json')}
+                for source in json.loads(bundle['source-index.json'])['files']:
+                    bundle[source['archive_path']] = (raw['directory']/'source-snapshots'/source['sha256']).read_bytes()
                 exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
                 chain = json.loads(bundle['build-chain.json'])
                 write(staging/'inputs.json',inputs)
@@ -213,8 +217,8 @@ class AndroidCycleAnalyzer:
             summary['variant'] = manifest['variant']
             if not independent:
                 from .history import inherit
-                formal_evidence = inherit(bundle,evidence,staging/'engine/method-structure.tsv',historical,
-                    (staging/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
+                formal_evidence = inherit(bundle,evidence,raw['directory']/'engine/method-structure.tsv',historical,
+                    (raw['directory']/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
                 write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
                 lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
                 summary.update(lines=counts,per_file=per_file,
@@ -236,6 +240,8 @@ class AndroidCycleAnalyzer:
             else:
                 # Recheck the persistent dependency at the publication boundary.
                 resolve(store,inputs)
+                validate_formal_outputs(inputs,{p.relative_to(staging).as_posix():None
+                    for p in staging.rglob('*') if p.is_file()})
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
             if independent:
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,summary,False)

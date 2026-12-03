@@ -47,7 +47,21 @@ class CoverageReportStore:
     def get_report(self, cycle_id: str) -> Dict[str, object]:
         """Returns summary and file identities for the latest successful generation."""
 
-        report = self._load_latest(cycle_id)
+        return self._report_document(self._load_latest(cycle_id))
+
+    def get_mr_report_reference(self, cycle_id: str) -> Dict[str, object]:
+        """Discover local report identity; the MR cold owner validates external duties.
+
+        This reference is not a validated formal report or deletion proof. A new
+        presentation must call get_mr_report_snapshot inside its Future/slots;
+        warm presentations may reuse only their already frozen contents.
+        """
+
+        return self._report_document(self._load_latest(cycle_id, defer_fixed_reference=True))
+
+    def _report_document(self, report: Mapping[str, object]) -> Dict[str, object]:
+        """Projects the same public fields from a locally verified result identity."""
+
         summary = report["summary"]
         lines = summary.get("lines")
         if not isinstance(lines, dict):
@@ -254,7 +268,7 @@ class CoverageReportStore:
             "lines": changed_lines,
         }
 
-    def _load_latest(self, cycle_id: str) -> Dict[str, object]:
+    def _load_latest(self, cycle_id: str, *, defer_fixed_reference=False) -> Dict[str, object]:
         """Loads latest success, retrying once if its identity advances during the read."""
 
         cycle_id = self._normalize_uuid(cycle_id)
@@ -262,7 +276,7 @@ class CoverageReportStore:
         for attempt in range(2):
             identity = self._state_identity(state)
             try:
-                return self._load_state(cycle_id, state)
+                return self._load_state(cycle_id, state, defer_fixed_reference=defer_fixed_reference)
             except CoverageReportError:
                 if attempt != 0:
                     raise
@@ -292,7 +306,7 @@ class CoverageReportStore:
         )
 
     def _load_state(
-        self, cycle_id: str, state: Mapping[str, object]
+        self, cycle_id: str, state: Mapping[str, object], *, defer_fixed_reference=False
     ) -> Dict[str, object]:
         """Reads report identity and publication time from the selected immutable success."""
 
@@ -378,21 +392,28 @@ class CoverageReportStore:
         if summary.get('coverage_engine') == 'jacoco':
             from ioscoverage.storage.android_evidence import main_source_bindings
             try:
+                fixed_directory = cycle_dir
                 inputs = self._load_json(cycle_dir/'inputs.json') if 'inputs.json' in completion['outputs'] else {}
                 if 'formal_format' in inputs or 'current_raw' in inputs:
                     from ioscoverage.analysis.android.publication import identity
-                    from ioscoverage.storage.android_formal_contract import resolve,validate_outputs
+                    from ioscoverage.storage.android_formal_contract import FIXED_FORMAT,resolve,validate_outputs
                     if identity(inputs) != cycle_input_sha:
                         raise ValueError('Android formal input identity differs')
                     validate_outputs(inputs,completion['outputs'])
+                    if defer_fixed_reference and inputs['formal_format'] == FIXED_FORMAT:
+                        # Only resolver discovery may defer external reads. Full
+                        # report/file/snapshot readers retain their own validation.
+                        return result
                     raw = resolve(self,inputs,full=False)
+                    if inputs['formal_format'] == FIXED_FORMAT:
+                        fixed_directory = raw['directory']
                     evidence_identity = dict(input_set_sha256=raw['reference']['input_set_sha256'],
                         export_sha256=raw['completion']['outputs']['line-evidence.json']['sha256'])
                 else:
                     evidence_identity = dict(input_set_sha256=cycle_input_sha,
                         export_sha256=completion['outputs']['line-evidence.json']['sha256'])
                 result['android_evidence'] = dict(
-                    source_bindings=main_source_bindings(self._load_json(cycle_dir / 'source-index.json')),
+                    source_bindings=main_source_bindings(self._load_json(fixed_directory / 'source-index.json')),
                     evidence_identity=evidence_identity)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 raise CoverageReportError('report_result_invalid', 'Android report evidence is invalid') from error

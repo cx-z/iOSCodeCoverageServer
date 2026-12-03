@@ -132,3 +132,19 @@ substitute. Current-raw derivation preserves it, and offline cleanup protects ex
 formal/history/recovery dependencies without an online cache. Old declared files
 remain mandatory; no old completion is rewritten. See
 `docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+
+
+With `android-formal-fixed-reference/1`, formal fallback obtains source bindings
+from its exact current-raw independent index after validating all external fixed
+roles and logical graph. Schema-2 discovery reads only a locally verified formal
+identity via `get_mr_report_reference`; external fixed-reference validation occurs
+in `get_mr_report_snapshot` inside the existing per-input Future and two cold slots.
+Warm refreshes reuse frozen snapshots; cold input changes, eviction and timed
+projection retries revalidate. Direct report/file APIs and schema 1 still validate
+on every read; discovery is never an offline proof. Missing/corrupt bound fixed
+data rejects those validated reads even when materialized full-source details
+exist, without rewriting already issued MR contents. Unavailable online independent
+candidate discovery still permits formal fallback when that physical dependency
+is intact. Raw export/provenance, compiled-gray limitations and issued snapshots
+retain their existing meanings. Legacy raw-reference formal keeps local fixed
+copies. See `docs/android_formal_fixed_storage.md`.

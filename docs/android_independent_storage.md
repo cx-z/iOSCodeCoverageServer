@@ -1,8 +1,11 @@
 # Android independent raw storage
 
 New analyses publish `inputs.independent_format: android-independent-raw/1`.
-This contract limits independent results to same-Build raw facts, classification,
-source/compiler ownership and a readable immutable completion. Formal uses `android-formal-raw-reference/1` to reuse the exact completed
+New formal uses `android-formal-fixed-reference/1` for raw and fixed data; see
+[fixed-data contract](android_formal_fixed_storage.md). The raw-reference-only
+format below retains its original local fixed-data duties.
+This independent contract limits independent results to same-Build raw facts, classification,
+source/compiler ownership and a readable immutable completion. Earlier formal uses `android-formal-raw-reference/1` to reuse the exact completed
 current independent raw without a second Java computation or local canonical
 `line-evidence.json` copy.
 
@@ -106,9 +109,11 @@ No current Build still means independent-only publication followed by the existi
 selection failure, never a fabricated formal success. Direct internal `_analyze`
 formal calls require the independent to have already been published.
 
-Formal retains copies of fixed data and merged exec. A06a separately versions
+The older raw-reference formal retains copies of fixed data and merged exec.
+New fixed-reference formal retains merged exec and classification locally and
+resolves fixed roles through the exact same current raw completion. A06a separately versions
 consumed XML/method-lines omission with `inputs.intermediate_storage`; see
-[consumed intermediates](android_consumed_intermediates.md). There is no A03
+[consumed intermediates](android_consumed_intermediates.md). There is no independent shared A03
 fixed-object layer, A04 decision-table representation or A05 lazy source materialization.
 The full formal decision representation may repeat counters needed by its existing
 contract; only the separate canonical raw file is externalized here.

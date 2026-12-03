@@ -74,8 +74,12 @@ class MergeRequestCoverageResolver:
         self._presentation_lock = threading.Lock()
         self._projection_slots = threading.BoundedSemaphore(2)
 
-    def resolve(self, mr_url: object) -> Dict[str, object]:
-        """Resolves one registered MR to a completion-verified annotation decision."""
+    def resolve(self, mr_url: object, *, for_presentation=False) -> Dict[str, object]:
+        """Resolve schema 1 fully, or discover local identity for a schema-2 cold owner.
+
+        Presentation callers must pass the discovered reference through the
+        existing snapshot cache before issuing an annotatable presentation.
+        """
 
         normalized = normalize_mr_url(mr_url, self.gitlab_client.project_registry)
         try:
@@ -125,7 +129,8 @@ class MergeRequestCoverageResolver:
                 None,
             )
 
-        report = self.report_store.get_report(cycle_id)
+        report = (self._mr_report_reference(cycle_id) if for_presentation
+                  else self.report_store.get_report(cycle_id))
         self._validate_report_state_identity(cycle_id, state, report)
         try:
             build = self.coverage_store.get_build(str(report["current_build_id"]))
@@ -182,7 +187,7 @@ class MergeRequestCoverageResolver:
             if detail["cycle_id"] != cycle_id:
                 raise CoverageReportError("presentation_expired", "MR presentation must be refreshed")
             return detail
-        result = self.resolve(mr_url)
+        result = self.resolve(mr_url, for_presentation=True)
         if result["cycle"] is not None and result["cycle"]["id"] != cycle_id:
             raise CoverageReportError("report_identity_mismatch", "MR belongs to another Cycle")
         if result["report"] is None:
@@ -254,7 +259,7 @@ class MergeRequestCoverageResolver:
             if extension and not snapshot["strict_match"]:
                 detail["file"].update(measurable=0, changed_line_coverage_percent=None)
             return detail
-        result = self.resolve(mr_url)
+        result = self.resolve(mr_url, for_presentation=True)
         page_diff = (self.gitlab_client.fetch_version_refs(mr_url, page_version)
                      if result["report"] is not None else None)
         result = self._project_presentation(mr_url, page_version, result, page_diff)
@@ -302,7 +307,7 @@ class MergeRequestCoverageResolver:
             result.update(status="page_version_unverified", can_annotate=False)
             return result
         cycle_id = result["cycle"]["id"]
-        report = self.report_store.get_report(cycle_id)
+        report = self._mr_report_reference(cycle_id)
         reference = result["report"]
         if any(report.get(field) != reference.get(field) for field in ("generation", "current_build_id", "updated_at")):
             raise CoverageReportError("report_identity_mismatch", "Report changed during MR resolution")
@@ -354,6 +359,16 @@ class MergeRequestCoverageResolver:
         result["status"] = "analysis_pending" if analysis_status in PENDING_ANALYSIS_STATUSES else (
             "analysis_failed" if analysis_status == "failed" else "ready")
         return result
+
+    def _mr_report_reference(self, cycle_id):
+        """Discover cache identity without external Android scans before cold ownership.
+
+        Legacy report-store facades may provide only the fully validated reader.
+        Production snapshots always revalidate through get_mr_report_snapshot.
+        """
+
+        reader = getattr(self.report_store, 'get_mr_report_reference', self.report_store.get_report)
+        return reader(cycle_id)
 
     def _cached_presentation(self, input_key, scope, create_snapshot):
         """Single-flights input computation; issued IDs permanently bind actual contents.

@@ -365,6 +365,13 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(len(formal_directories),1)
             formal_directory = formal_directories[0].parent
             self.assertFalse((formal_directory/'line-evidence.json').exists())
+            from ioscoverage.storage.android_formal_contract import FIXED_FORMAT,is_fixed_output
+            formal_outputs = json.loads((formal_directory/'complete.json').read_bytes())['outputs']
+            self.assertFalse(any(is_fixed_output(name) for name in formal_outputs))
+            self.assertFalse(any(is_fixed_output(p.relative_to(formal_directory).as_posix())
+                for p in formal_directory.rglob('*')))
+            self.assertEqual(json.loads((formal_directory/'inputs.json').read_bytes())['formal_format'],FIXED_FORMAT)
+            self.assertIn('source-classification.json',formal_outputs)
             formal_inputs = json.loads((formal_directory/'inputs.json').read_bytes())
             from ioscoverage.storage.android_independent_contract import INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS
             for directory in (independent.output_directory,formal_directory):

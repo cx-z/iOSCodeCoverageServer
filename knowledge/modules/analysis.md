@@ -163,3 +163,12 @@ substitute. Current-raw derivation preserves it, and offline cleanup protects ex
 formal/history/recovery dependencies without an online cache. Old declared files
 remain mandatory; no old completion is rewritten. See
 `docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+
+
+Formal `android-formal-fixed-reference/1` uses its exact current-raw independent
+for the current graph/descriptor, class metadata, source/class/chain indexes and
+frozen snapshots. Analyzer supplies these verified paths/bytes to history and
+full-source materialization; formal local outputs omit only those fixed copies.
+Local classification, merged exec, full formal history/diff/source details remain.
+Independent across Runs still generates and retains its own fixed data. No helper
+or shared-object layer changes. See `docs/android_formal_fixed_storage.md`.

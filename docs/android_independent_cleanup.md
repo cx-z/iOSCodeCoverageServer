@@ -180,3 +180,14 @@ attempt still protects its exact completion/input/export. Absent policy continue
 full physical verification of its own declared XML/TSV. No old directory is edited
 and online caches remain unusable as offline deletion authority. See
 [consumption boundary](android_consumed_intermediates.md).
+
+## Formal fixed-reference closure
+
+`android-formal-fixed-reference/1` extends that same exact current-raw edge to
+graph/descriptor, metadata, indexes and frozen snapshots. No new cleanup namespace
+or identity stripping field exists. Full offline resolution validates physical
+fixed roles and logical graph, and protects the whole independent for every
+surviving formal/history/recovery/failed attempt. A missing bound dependency blocks
+the Cycle; it cannot use an equal candidate or online cache. Nonempty isolated
+apply and post-isolation keeper validation remain required. See
+[fixed-data contract](android_formal_fixed_storage.md).

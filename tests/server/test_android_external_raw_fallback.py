@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from ioscoverage.analysis.android.publication import identity,publish,write,file_identity,reference
 from ioscoverage.analysis.android.source_classification import POLICY
-from ioscoverage.storage.android_formal_contract import FORMAT
+from ioscoverage.storage.android_formal_contract import FORMAT,FIXED_FORMAT,is_fixed_output
 from ioscoverage.storage.android_independent_contract import FORMAT as RAW_FORMAT
 from ioscoverage.storage.reports import CoverageReportError
 from ioscoverage.lifecycle.cleanup import _FixedAnalysisState
@@ -46,7 +46,7 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         (staged/'source-snapshots'/sha).write_text(source)
         raw = store.analysis_root/'android-build'/cycle/build/identity(inputs)
         publish(staged,raw,'cycle_input_set_sha256',identity(inputs))
-        inputs = dict(inputs,independent=False,formal_format=FORMAT,current_raw=dict(build_id=build,
+        inputs = dict(inputs,independent=False,formal_format=getattr(self,'formal_format',FORMAT),current_raw=dict(build_id=build,
             input_set_sha256=raw.name,completion=file_identity(raw/'complete.json'),export=file_identity(raw/'line-evidence.json')))
         new_sha = identity(inputs)
         stage = store.analysis_root/'external-formal-fixture'
@@ -64,6 +64,9 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
             shutil.copyfile(raw/name,stage/name)
         (stage/'engine').mkdir()
         shutil.copyfile(raw/'engine/class-metadata.tsv',stage/'engine/class-metadata.tsv')
+        if inputs['formal_format'] == FIXED_FORMAT:
+            for p in list(stage.rglob('*')):
+                if p.is_file() and is_fixed_output(p.relative_to(stage).as_posix()):p.unlink()
         target = store.analysis_root/'cycle-coverage'/cycle/build/new_sha
         publish(stage,target,'cycle_input_set_sha256',new_sha)
         stage = store.analysis_root/'external-orchestration-fixture'
@@ -89,19 +92,23 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         graph = raw/'engine/method-structure.tsv'
         graph_bytes = graph.read_bytes()
         graph.unlink()
+        if inputs['formal_format'] == FIXED_FORMAT:
+            with self.assertRaises(CoverageReportError):store.get_report(cycle)
+            graph.write_bytes(graph_bytes)
         with patch.object(store,'_validate_result_directory',wraps=store._validate_result_directory) as checked:
             self.assertEqual(f.resolve_file('733'),rows)
             self.assertEqual(f.resolve_file('733'),rows)
             self.assertFalse(any('android-build' in call.args[0].parts for call in checked.call_args_list))
-        f.h.resolver.report_store = SimpleNamespace(get_report=store.get_report,
-            get_mr_report_snapshot=store.get_mr_report_snapshot,
-            get_mr_evidence_references=store.get_mr_evidence_references,get_mr_evidence=store.get_mr_evidence)
-        with patch.object(store,'_validate_result_directory',wraps=store._validate_result_directory) as checked:
-            self.assertEqual(f.resolve_file('734'),rows)
-            cold = sum('android-build' in call.args[0].parts for call in checked.call_args_list)
-            self.assertGreater(cold,0)
-            self.assertEqual(f.resolve_file('734'),rows)
-            self.assertEqual(sum('android-build' in call.args[0].parts for call in checked.call_args_list),cold)
+        if inputs['formal_format'] == FORMAT:
+            f.h.resolver.report_store = SimpleNamespace(get_report=store.get_report,
+                get_mr_report_snapshot=store.get_mr_report_snapshot,
+                get_mr_evidence_references=store.get_mr_evidence_references,get_mr_evidence=store.get_mr_evidence)
+            with patch.object(store,'_validate_result_directory',wraps=store._validate_result_directory) as checked:
+                self.assertEqual(f.resolve_file('734'),rows)
+                cold = sum('android-build' in call.args[0].parts for call in checked.call_args_list)
+                self.assertGreater(cold,0)
+                self.assertEqual(f.resolve_file('734'),rows)
+                self.assertEqual(sum('android-build' in call.args[0].parts for call in checked.call_args_list),cold)
         graph.write_bytes(graph_bytes)
         marker = file_identity(target/'complete.json')
         path = raw/'line-evidence.json'
@@ -113,4 +120,5 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         recovered = f.resolve_file('732')
         self.assertEqual((recovered[2]['state'],recovered[3]['state']),('covered','uncovered'))
         self.assertEqual({key:recovered[2]['evidence'][key] for key in rows[2]['evidence']},rows[2]['evidence'])
-        self.assertEqual(recovered[2]['coverage_source'],'current_build')
+        self.assertEqual(recovered[2]['coverage_source'],
+            'current_build' if inputs['formal_format'] == FORMAT else rows[2]['coverage_source'])

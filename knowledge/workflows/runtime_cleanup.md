@@ -98,3 +98,13 @@ substitute. Current-raw derivation preserves it, and offline cleanup protects ex
 formal/history/recovery dependencies without an online cache. Old declared files
 remain mandatory; no old completion is rewritten. See
 `docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+
+
+`android-formal-fixed-reference/1` extends the same exact current-raw dependency
+to all fixed roles. Recovery strips the same two formal-only fields and preserves
+independent/structure/consumed policies. Full offline resolution verifies physical
+fixed roles and logical graph; every surviving formal/history/recovery/failed
+attempt protects the whole independent. Broken closure blocks deletion, and
+candidate/keeper reproof after isolation remains mandatory. There is no new object
+namespace, online deletion authority or independent cross-Run sharing. See
+`docs/android_formal_fixed_storage.md`.

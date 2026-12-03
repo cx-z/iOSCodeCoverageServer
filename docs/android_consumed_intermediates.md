@@ -6,7 +6,7 @@ both intermediates in private staging. No old result or completion is edited.
 | Intermediate | Necessary facts | Last actual consumer | Frozen outputs | Publication boundary | Replay / recovery |
 | --- | --- | --- | --- | --- | --- |
 | `engine/method-lines.tsv` | All mapped instruction counters, class/method contributors, original coordinates, class SHA/ID and SMAP binding | `lines.normalize`, called by independent `_analyze` | Entire canonical `line-evidence.json`; source/class/chain indexes, class metadata and exact source snapshots retain ownership | After normalization, classification, all frozen outputs and graph encoding finish and staging is fsynced; before completion construction and atomic publication | Completed independent reads frozen raw; formal references its full export SHA. New Run regenerates from retained class/source/exec |
-| `engine/jacoco.xml` | Real per-method instruction-counter inventory, including zero-counter / missing-line-table vetoes | `source_classification.classify`, streaming to XML EOF, together with original method structure and class metadata | `source-classification.json` freezes source/root/module/SHA, coordinates and reasons; raw measured rows take precedence. Method graph, metadata and indexes retain compiler facts | Same boundary, after classification and its source binding have succeeded | History consumes raw, graph, metadata, indexes and frozen sources. Formal copies classification and fixed data; completed replay does not need XML |
+| `engine/jacoco.xml` | Real per-method instruction-counter inventory, including zero-counter / missing-line-table vetoes | `source_classification.classify`, streaming to XML EOF, together with original method structure and class metadata | `source-classification.json` freezes source/root/module/SHA, coordinates and reasons; raw measured rows take precedence. Method graph, metadata and indexes retain compiler facts | Same boundary, after classification and its source binding have succeeded | History consumes raw, graph, metadata, indexes and frozen sources. Formal copies classification; fixed-reference formal resolves fixed data through its exact independent; completed replay does not need XML |
 
 The frozen classification is a decision result, not an XML mirror. The raw is the
 existing complete counter/contributor contract, not a second TSV copy. Unmapped,
@@ -62,3 +62,7 @@ contains XML/TSV, so temporary peak need not fall. Measure independent, formal
 and complete generation separately against the immediately preceding producer;
 include input/completion/command overhead, inode-deduplicated allocation and
 sampled peaks. Do not count earlier gzip/raw-reuse savings or fixture reclamation.
+
+A03a changes only new formal fixed-data ownership via
+`android-formal-fixed-reference/1`; consumed policy and independent duties remain.
+See [fixed references](android_formal_fixed_storage.md).
