@@ -2,9 +2,11 @@
 
 Android publishes `android-method-structure-gzip/1` for new analyses. This is an
 internal result representation, not a Build/Run upload or browser API change.
-The helper still emits its original UTF-8 TSV. Classification and current-history
-calculation finish against that TSV before the analyzer compresses it in its
-private staging directory. Original exec, APK/bundle, source/class/chain indexes,
+On exact-object absence the helper emits its original UTF-8 TSV and classification
+finishes before compression in private staging. A03b2 exact completed-object hits
+omit that extraction/output and compression; fresh classification streams the
+bound gzip/descriptor with the same codec, never recreating plaintext. Formal
+history reads its exact independent graph in either case. Original exec, APK/bundle, source/class/chain indexes,
 source snapshots, raw instruction rows and independent completions are retained.
 iOS retained baselines and cumulative-line schema 2 are unchanged.
 
@@ -67,8 +69,9 @@ Android Cycles remain ineligible for LLVM cleanup.
 ## Costs and rollout
 
 This reduces future generations only. It does not reclaim old generations or
-backups. Disk budgeting must include the original helper TSV and its compressed
-replacement simultaneously during final staging. Java analysis and decoded
+backups. First-generation disk budgeting includes the original helper TSV and compressed
+replacement simultaneously. A03b2 exact hits create neither private graph copy;
+other helper inputs/intermediates and object validation still cost resources. Java analysis and decoded
 historical graph memory are unchanged; graph reading adds decompression and a
 logical hash pass while reducing physical I/O and completion hashing.
 
@@ -117,3 +120,7 @@ contract’s graph/intermediate/raw/provenance rules. Fixed object dependency tr
 are validated and retained through offline apply, including after candidate
 isolation; no orphan-object collection or legacy migration is enabled. See
 [shared fixed storage](android_fixed_storage.md).
+
+A03b2 keeps this same representation and logical/physical validation contract.
+Only fully verified durable exact objects authorize helper graph omission; paired
+helper source/install rollout and rollback are in [fixed storage](android_fixed_storage.md).

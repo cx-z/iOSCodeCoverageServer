@@ -197,3 +197,12 @@ contract’s graph/intermediate/raw/provenance rules. Fixed object dependency tr
 are validated and retained through offline apply, including after candidate
 isolation; no orphan-object collection or legacy migration is enabled. See
 [shared fixed storage](android_fixed_storage.md).
+
+A03b2 additionally permits an independent to consume the exact prevalidated,
+re-fsynced fixed-object graph without helper extraction or staged compression.
+Fresh XML/raw classification and every other generated fixed role keep their
+duties; the external graph remains completion-bound and fully codec-validated.
+Independent/formal contracts, historical/source/MR facts, selection provenance
+and offline whole-dependency reproof are unchanged. Old publications are never
+rewritten. Paired helper source/install deployment is required; see
+[fixed storage](android_fixed_storage.md).

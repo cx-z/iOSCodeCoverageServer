@@ -51,6 +51,23 @@ class AndroidSourceClassificationTests(unittest.TestCase):
         self.assertEqual(proof['main','Model.kt',5],'compiler_proven_structural_line')
         self.assertNotIn(('main','Model.kt',4),proof)
 
+    def test_external_gzip_matches_plain_and_checks_logical_eof(self):
+        """Fresh XML/raw uses exact external facts, with no local plaintext mirror."""
+        import shutil
+        from ioscoverage.analysis.android.structure_storage import compress
+        expected = self.classify()
+        external = self.engine/'external';external.mkdir()
+        graph = external/'method-structure.tsv'
+        shutil.move(self.engine/'method-structure.tsv',graph)
+        compress(graph)
+        actual = classify(self.bundle,self.engine,self.evidence,(),structure_path=graph)
+        self.assertEqual(verified_lines(actual,self.index),expected)
+        self.assertFalse((self.engine/'method-structure.tsv').exists())
+        descriptor = graph.with_suffix('.tsv.storage.json')
+        metadata = json.loads(descriptor.read_bytes());metadata['logical_sha256']='0'*64
+        descriptor.write_text(json.dumps(metadata))
+        with self.assertRaises(ValueError):classify(self.bundle,self.engine,self.evidence,(),structure_path=graph)
+
     def test_missing_line_table_and_excluded_class_cannot_authorize_gray(self):
         self.structure(-1)
         self.assertEqual(self.classify(),{})

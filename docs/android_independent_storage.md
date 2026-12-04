@@ -201,3 +201,12 @@ Local raw/classification/merged exec remain; fixed roles resolve through a
 completion-bound local reference to one completed same-Cycle/Build object. Legacy
 local duties are unchanged. All consuming paths and offline cleanup follow this
 explicit dependency; see [fixed storage](android_fixed_storage.md).
+
+A03b2 additionally permits an independent to consume the exact prevalidated,
+re-fsynced fixed-object graph without helper extraction or staged compression.
+Fresh XML/raw classification and every other generated fixed role keep their
+duties; the external graph remains completion-bound and fully codec-validated.
+Independent/formal contracts, historical/source/MR facts, selection provenance
+and offline whole-dependency reproof are unchanged. Old publications are never
+rewritten. Paired helper source/install deployment is required; see
+[fixed storage](android_fixed_storage.md).

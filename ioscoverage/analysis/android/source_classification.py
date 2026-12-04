@@ -13,7 +13,7 @@ REASONS = frozenset({'jacoco_zero_instruction_counter', 'compiler_proven_structu
                      'compiler_proven_declaration'})
 
 
-def classify(bundle, engine, evidence, exclusions):
+def classify(bundle, engine, evidence, exclusions, *, structure_path=None):
     """Keep syntax candidates unknown unless the complete measured method inventory maps.
 
     JaCoCo omits zero-counter methods/lines after its pinned filters. Original
@@ -42,25 +42,25 @@ def classify(bundle, engine, evidence, exclusions):
             counters[key] = int(counter.attrib['covered']) + int(counter.attrib['missed'])
         element.clear()
     methods, original_lines = {}, {}
-    with (engine/'method-structure.tsv').open() as stream:
-        for row in stream:
-            fields = row.rstrip('\n').split('\t')
-            if fields[0] not in ('M', 'I') or fields[1] not in selected:
-                continue
-            key = fields[1], base64.b64decode(fields[2], validate=True).decode()
-            if fields[0] == 'M':
-                if key in methods:
-                    raise ValueError('classification duplicate original method')
-                methods[key] = [0, False]
-            else:
-                state = methods[key]
-                if int(fields[3]) != state[0]:
-                    raise ValueError('classification original instruction gap')
-                state[0] += 1
-                line = int(fields[4])
-                state[1] |= line > 0
-                if line > 0:
-                    original_lines.setdefault(fields[1], set()).add(line)
+    from .structure_storage import rows
+    for row in rows(structure_path if structure_path is not None else engine/'method-structure.tsv'):
+        fields = row.rstrip('\n').split('\t')
+        if fields[0] not in ('M', 'I') or fields[1] not in selected:
+            continue
+        key = fields[1], base64.b64decode(fields[2], validate=True).decode()
+        if fields[0] == 'M':
+            if key in methods:
+                raise ValueError('classification duplicate original method')
+            methods[key] = [0, False]
+        else:
+            state = methods[key]
+            if int(fields[3]) != state[0]:
+                raise ValueError('classification original instruction gap')
+            state[0] += 1
+            line = int(fields[4])
+            state[1] |= line > 0
+            if line > 0:
+                original_lines.setdefault(fields[1], set()).add(line)
     complete = {name: name in xml_classes for name in selected}
     for key, total in counters.items():
         if total and (key not in methods or not methods[key][1]):

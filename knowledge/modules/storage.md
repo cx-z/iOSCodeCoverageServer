@@ -111,6 +111,14 @@ Evidence/selection compare resolved full facts. Offline cleanup retains all fixe
 objects, binds complete dependency trees and verifies them again after candidate
 isolation; unknown objects/staging are not collected. MR discovery remains local,
 full object/graph scans remain within the existing cold Future/two slots, hot
-views stay frozen. Legacy local duties remain mandatory. This is persistence
-reuse only: helper generation/Java/staging peaks remain. See
+views stay frozen. Legacy local duties remain mandatory. A03b1 alone reuses persistence. A03b2
+adds pre-helper exact-object validation and re-fsync in `fixed_storage.lookup`,
+using the same `android_fixed_contract.resolve_object` as full reference readers.
+Only exact absence generates a graph; invalid existing objects reject. The
+helper skip mode omits graph extraction/TSV only, fresh classification streams
+the bound gzip/descriptor with original facts, and externalize explicitly binds
+that external graph while comparing every other staged fixed role. Necessary
+independent Java/OR remains; formal/replay remain zero Java. Paired helper source
+and install identities are mandatory. Full cold MR validation/selection and
+offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.

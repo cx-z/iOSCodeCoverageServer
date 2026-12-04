@@ -4,6 +4,7 @@ from ioscoverage.analysis.android.publication import identity,file_identity
 
 FORMAT = 'android-independent-fixed-reference/1'
 REFERENCE = 'fixed-reference.json'
+GRAPH_OUTPUTS = frozenset(('engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'))
 FIXED_OUTPUTS = frozenset(('source-index.json','class-index.json','build-chain.json',
     'engine/class-metadata.tsv','engine/method-structure.tsv',
     'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'))
@@ -76,6 +77,19 @@ def resolve(store, directory, inputs, outputs):
     if (set(ref) != {'format','fixed_input_sha256','completion'} or ref['format'] != FORMAT
             or ref['fixed_input_sha256'] != key):
         raise ValueError('Android fixed reference identity differs')
+    return resolve_object(store,inputs,ref)
+
+
+def resolve_object(store, inputs, ref):
+    """Fully validate an exact completed object, before generation or dependency use.
+
+    The caller binds the physical completion before this scan. No validation
+    exception is an absent object; only the producer may decide exact absence.
+    """
+    destination = object_directory(store,inputs)
+    key = identity(fixed_inputs(inputs))
+    if ref != dict(format=FORMAT,fixed_input_sha256=key,completion=ref['completion']):
+        raise ValueError('Android fixed object reference differs')
     marker = destination/'complete.json'
     if file_identity(marker) != ref['completion']:
         raise ValueError('Android fixed completion differs')

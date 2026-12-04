@@ -305,7 +305,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
             """Emit a small valid graph and counter stream without compiling a fixture."""
             engine = Path(arguments[7])
             engine.mkdir()
-            (engine/'method-structure.tsv').write_text(self.text)
+            if '--skip-method-structure' not in arguments:
+                (engine/'method-structure.tsv').write_text(self.text)
             (engine/'class-metadata.tsv').write_text('Owner\tT3duZXIuamF2YQ==\t\n')
             (engine/'method-lines.tsv').write_text('class\tsource\tmethod\tline\tcovered\tmissed\nOwner\tOwner.java\tsample()I\t1\t1\t0\n')
             (engine/'jacoco.xml').write_text('<report><package name=""><class name="Owner"><method name="sample" desc="()I"><counter type="INSTRUCTION" covered="1" missed="0"/></method></class></package></report>')
@@ -412,6 +413,7 @@ class AndroidStructureStorageTests(unittest.TestCase):
             with self.assertRaises(CycleAnalysisOrchestrationError) as failed:
                 analyzer.analyze(absent)
             self.assertEqual(failed.exception.code, 'current_build_not_found')
+            self.assertIn('--skip-method-structure',invoked.call_args.args[2])
             self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
             updated = analyzer.analyze(later)
             self.assertNotEqual(updated.orchestration_input_sha256,result.orchestration_input_sha256)

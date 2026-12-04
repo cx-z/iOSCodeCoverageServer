@@ -116,6 +116,12 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
         if inputs.get('intermediate_storage'):
             for name in ('engine/method-lines.tsv','engine/jacoco.xml'):
                 values.pop(name)
+        dependency = None
+        if inputs.get('fixed_storage') and getattr(self,'reuse_graph',False):
+            from ioscoverage.analysis.android.fixed_storage import lookup
+            dependency = lookup(CoverageReportStore(self.paths.analysis_dir,None),inputs)
+            if dependency is not None:
+                values.pop('engine/method-structure.tsv')
         values.update(changes or {})
         for name,value in values.items():
             path = staged/name
@@ -124,12 +130,12 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
                 path.write_text(value)
             else:
                 write(path,value)
-        if inputs.get('structure_storage'):
+        if inputs.get('structure_storage') and dependency is None:
             from ioscoverage.analysis.android.structure_storage import compress
             compress(staged/'engine/method-structure.tsv')
         if inputs.get('fixed_storage'):
             from ioscoverage.analysis.android.fixed_storage import externalize
-            externalize(CoverageReportStore(self.paths.analysis_dir,None),staged,inputs)
+            externalize(CoverageReportStore(self.paths.analysis_dir,None),staged,inputs,external_graph=dependency)
         dest = self.paths.analysis_dir/'android-build'/inputs['cycle_id']/inputs['build_id']/identity(inputs)
         publish(staged,dest,'cycle_input_set_sha256',identity(inputs))
         return dest

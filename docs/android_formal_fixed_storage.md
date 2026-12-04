@@ -10,7 +10,7 @@ current raw, with no separate discovery or old-result migration.
 
 | Role | Producer | Actual consumers | Former local assumption | Reference resolution | Physical / logical identity | Recovery and cleanup |
 | --- | --- | --- | --- | --- | --- | --- |
-| `engine/method-structure.tsv.gz` and `.tsv.storage.json` | Independent helper TSV, then `structure_storage.compress` | Current `history.inherit` / `structure.methods`; independent classification before compression; selection | Current formal staging `engine/`; historical independent `engine/` | Analyzer passes exact resolved current-independent graph path; historical paths remain their own independent | Completion binds both physical files; bounded codec exhausts gzip/CRC and verifies descriptor logical TSV SHA/size | Entire exact current independent retained; old local/plain graphs retain old duties |
+| `engine/method-structure.tsv.gz` and `.tsv.storage.json` | First-generation helper TSV, then `structure_storage.compress` | Current `history.inherit` / `structure.methods`; fresh independent classification through TSV/gzip codec; selection | Current formal staging `engine/`; historical independent `engine/` | Analyzer passes exact resolved current-independent graph path; historical paths remain their own independent | Completion binds both physical files; bounded codec exhausts gzip/CRC and verifies descriptor logical TSV SHA/size | Entire exact current independent retained; old local/plain graphs retain old duties |
 | `engine/class-metadata.tsv` | Independent helper, original class SourceFile/SMAP | Normalize, classification, history `SourceOrigins`; selection | Current formal staging `engine/` | Current history reads resolved independent; historical origins retain exact history directory | Completion physical SHA/size, exact class/source/index/tool owner through canonical inputs | Same whole-independent closure |
 | `source-index.json` | Registered bundle frozen by independent | Classification bindings, history correspondence/origins, full Build sources, formal MR fallback; selection | Formal local index in report reader and copied bundle | Analyzer constructs current frozen bundle from resolved independent; report reader uses resolved independent index | Completion physical SHA/size; source/root/module and each snapshot digest preserved | Missing current dependency rejects report, including materialized details |
 | `class-index.json` | Registered bundle frozen by independent | Origins, class/probe correspondence and source mapping; selection | Copied current formal bundle | Same exact frozen bundle, no latest lookup | Completion SHA/size and canonical input Build/manifest/tool identity | Same whole-independent closure |
@@ -117,3 +117,12 @@ validation, adding read CPU/I/O even when source details are materialized. Warm 
 refreshes do not repeat this work outside their existing snapshot owner. Temporary
 helper peaks can remain; stable performance and real power-loss/disk-full acceptance are
 separate gates.
+
+A03b2 additionally permits an independent to consume the exact prevalidated,
+re-fsynced fixed-object graph without helper extraction or staged compression.
+Fresh XML/raw classification and every other generated fixed role keep their
+duties; the external graph remains completion-bound and fully codec-validated.
+Independent/formal contracts, historical/source/MR facts, selection provenance
+and offline whole-dependency reproof are unchanged. Old publications are never
+rewritten. Paired helper source/install deployment is required; see
+[fixed storage](android_fixed_storage.md).

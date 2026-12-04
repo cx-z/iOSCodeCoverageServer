@@ -165,6 +165,8 @@ class AndroidCycleAnalyzer:
                 summary = json.loads((final_cycle / "summary.json").read_bytes())
                 return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
             if independent:
+                from .fixed_storage import lookup
+                external_graph = lookup(store,inputs)
                 originals = staging / "originals"
                 originals.mkdir()
                 class_index = json.loads(bundle["class-index.json"])["classes"]
@@ -179,12 +181,14 @@ class AndroidCycleAnalyzer:
                     if c['source_status'] in ('bound','inline/no_source') and c['name'] not in chain['instrumentation_exclusions']))+'\n')
                 runner = EvidenceCommandRunner(staging,self.configuration.developer_dir)
                 completed = runner.run("jacoco",[str(java),"-Xmx512m","-XX:ActiveProcessorCount=2","-cp",str(home / "lib/*"),
-                    "platform.coverage.SameBuildReport",str(originals),str(staging / "engine"),'--analysis-classes',str(selection),*profiles],timeout_seconds=120)
+                    "platform.coverage.SameBuildReport",str(originals),str(staging / "engine"),'--analysis-classes',str(selection),
+                    *(['--skip-method-structure'] if external_graph is not None else []),*profiles],timeout_seconds=120)
                 if completed.returncode != 0:
                     raise CycleAnalysisOrchestrationError("android_helper","android_helper_failed","JaCoCo helper failed or timed out")
                 evidence = normalize(bundle,(staging / "engine/method-lines.tsv").read_text(),
                                      (staging / "engine/class-metadata.tsv").read_text(),chain["instrumentation_exclusions"])
-                classification = classify(bundle,staging/'engine',evidence,chain['instrumentation_exclusions'])
+                classification = classify(bundle,staging/'engine',evidence,chain['instrumentation_exclusions'],
+                    structure_path=external_graph['directory']/'engine/method-structure.tsv' if external_graph is not None else None)
                 write(staging/'source-classification.json',classification)
                 exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
                 shutil.rmtree(originals)
@@ -233,14 +237,15 @@ class AndroidCycleAnalyzer:
             summary['completed_at'] = datetime.now(timezone.utc).isoformat()
             write(staging / "summary.json",summary)
             if independent:
-                compress(staging/'engine/method-structure.tsv')
+                if external_graph is None:
+                    compress(staging/'engine/method-structure.tsv')
                 # Freeze all facts before pruning only this private invocation.
                 # Publication below fsyncs the retained set before atomic rename.
                 sync_result(staging)
                 for name in sorted(CONSUMED_OUTPUTS):
                     (staging/name).unlink()
                 from .fixed_storage import externalize
-                fixed = externalize(store,staging,inputs)
+                fixed = externalize(store,staging,inputs,external_graph=external_graph)
                 outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
                 validate_outputs(inputs,outputs)
                 validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
