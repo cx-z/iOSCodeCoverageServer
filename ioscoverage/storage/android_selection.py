@@ -40,8 +40,12 @@ def metadata(root, cycle_id, reference, *, require_contract=True):
     inputs = store._load_json(directory/'inputs.json')
     if require_contract:
         validate_outputs(inputs,outputs)
+    from .android_fixed_contract import resolve as resolve_fixed,REFERENCE
+    fixed = resolve_fixed(store,directory,inputs,outputs)
+    facts = {k:v for k,v in outputs.items() if k != REFERENCE}
+    facts.update(fixed['outputs'])
     if inputs.get('independent_format') == FORMAT:
-        validate_snapshots(store._load_json(directory/'source-index.json'),outputs)
+        validate_snapshots(store._load_json(fixed['directory']/'source-index.json'),facts)
     if (identity(inputs) != sha or inputs.get('cycle_id') != cycle_id
             or inputs.get('build_id') != build or inputs.get('independent') is not True
             or inputs.get('historical_evidence') != [] or not isinstance(inputs.get('engine'),dict)
@@ -55,12 +59,12 @@ def metadata(root, cycle_id, reference, *, require_contract=True):
         if (set(run) != {'id','build_id','cycle_id','metadata_sha256','payload_size','payload_sha256'}
                 or run['build_id'] != build or run['cycle_id'] != cycle_id):
             raise ValueError('invalid independent Run owner')
-    graph_outputs = set(outputs) & {'engine/method-structure.tsv',
+    graph_outputs = set(facts) & {'engine/method-structure.tsv',
         'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'}
     if graph_outputs not in ({'engine/method-structure.tsv'},
             {'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'}):
         raise ValueError('missing independent graph')
-    return dict(directory=directory, inputs=inputs, completion=complete, reference=reference)
+    return dict(directory=directory, inputs=inputs, completion=complete, reference=reference, fixed=fixed,facts_outputs=facts)
 
 
 def replacement_reason(old, new):
@@ -71,7 +75,14 @@ def replacement_reason(old, new):
     newer = {r['id']:r for r in b['runs']}
     if not all(newer.get(r['id']) == r for r in a['runs']):
         return 'run_set_not_contained'
-    ao, bo = old['completion']['outputs'], new['completion']['outputs']
+    def facts(item):
+        outputs = dict(item['completion']['outputs'])
+        if 'fixed_storage' in item['inputs']:
+            from .android_fixed_contract import REFERENCE
+            outputs.pop(REFERENCE)
+            outputs.update(item['fixed']['outputs'])
+        return outputs
+    ao, bo = facts(old),facts(new)
     if {k:v for k,v in ao.items() if k not in VARIABLE_OUTPUTS} != {
             k:v for k,v in bo.items() if k not in VARIABLE_OUTPUTS}:
         return 'full_build_facts_differ'
@@ -89,8 +100,12 @@ def validate(item, root):
         raise ValueError('unsafe independent output')
     CoverageReportStore(root,None)._validate_result_directory(directory,'complete.json',
         'cycle_input_set_sha256',item['reference']['input_set_sha256'])
+    from .android_fixed_contract import resolve as resolve_fixed
+    fixed = resolve_fixed(CoverageReportStore(root,None),directory,item['inputs'],item['completion']['outputs'])
+    if fixed != item['fixed']:
+        raise ValueError('independent fixed dependency changed')
     if item['inputs'].get('independent_format') == FORMAT:
-        validate_snapshots(json.loads((directory/'source-index.json').read_bytes()),item['completion']['outputs'])
+        validate_snapshots(json.loads((fixed['directory']/'source-index.json').read_bytes()),fixed['outputs'])
     if file_identity(directory/'complete.json') != item['reference']['completion']:
         raise ValueError('independent completion changed during validation')
 

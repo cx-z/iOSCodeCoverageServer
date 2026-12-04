@@ -406,7 +406,7 @@ class CoverageReportStore:
                         return result
                     raw = resolve(self,inputs,full=False)
                     if inputs['formal_format'] == FIXED_FORMAT:
-                        fixed_directory = raw['directory']
+                        fixed_directory = raw['fixed_directory']
                     evidence_identity = dict(input_set_sha256=raw['reference']['input_set_sha256'],
                         export_sha256=raw['completion']['outputs']['line-evidence.json']['sha256'])
                 else:
@@ -538,7 +538,7 @@ class CoverageReportStore:
         identity_field: str,
         identity_value: str,
     ) -> Dict[str, object]:
-        """Verifies every declared output and returns the checked completion manifest."""
+        """Verifies exact outputs, excluding only the result-root completion record."""
 
         if not directory.is_dir() or directory.is_symlink():
             raise CoverageReportError("report_not_available", "Coverage result is missing")
@@ -553,7 +553,7 @@ class CoverageReportStore:
         actual = {
             path.relative_to(directory).as_posix()
             for path in directory.rglob("*")
-            if path.is_file() and path.name != completion_name
+            if path.is_file() and path != directory / completion_name
         }
         if actual != set(outputs):
             raise CoverageReportError("report_completion_invalid", "Coverage output set changed")

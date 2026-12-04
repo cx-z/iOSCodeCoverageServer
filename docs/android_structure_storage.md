@@ -10,9 +10,10 @@ iOS retained baselines and cumulative-line schema 2 are unchanged.
 
 ## Identity and reading
 
-Each new independent contains these fixed sibling paths. Legacy local formal
-keeps its copies; new `android-formal-fixed-reference/1` resolves these siblings
-in its exact current independent, without local copies:
+Local independent contracts contain these fixed sibling paths. A03b1 independent
+resolves them in its exact completed same-Build fixed object. Legacy local formal
+keeps its copies; `android-formal-fixed-reference/1` follows its exact current
+independent and that contract’s fixed owner, without local copies:
 
 ```text
 engine/method-structure.tsv.gz
@@ -110,3 +111,9 @@ A06a's separate `android-consumed-intermediates/1` policy removes only staged
 method-lines/XML after consumption and fsync. It does not alter graph gzip,
 logical descriptor, legacy decoding or history proof. See
 [consumed intermediates](android_consumed_intermediates.md).
+
+A03b1 adds explicit independent same-Build fixed references without changing this
+contract’s graph/intermediate/raw/provenance rules. Fixed object dependency trees
+are validated and retained through offline apply, including after candidate
+isolation; no orphan-object collection or legacy migration is enabled. See
+[shared fixed storage](android_fixed_storage.md).

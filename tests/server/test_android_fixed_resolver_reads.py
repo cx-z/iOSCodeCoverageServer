@@ -21,6 +21,7 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
     def setUp(self):
         """Restore the public resolver over the existing real disk/Git fixture."""
         self.f = fixed.AndroidFixedSelectionCacheTests()
+        self.f.fixed_storage = getattr(self,'fixed_storage',None)
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
         self.resolver,self.store = self.f.resolver,self.f.store
@@ -35,6 +36,13 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
             merge_base_sha=self.f.diff['base_sha'],target_sha_at_build=self.f.diff['start_sha'])
         state = dict(self.store.state_store.get_state(self.f.disk.cycle),status='succeeded')
         self.resolver.analysis_state_store = SimpleNamespace(get_state=lambda *a:dict(state))
+
+    def fixed_directory(self, raw):
+        """Locate a test role by trusted identity, without scanning its contents."""
+        import json
+        from ioscoverage.storage.android_fixed_contract import object_directory
+        inputs = json.loads((raw/'inputs.json').read_bytes())
+        return object_directory(self.store,inputs) if 'fixed_storage' in inputs else raw
 
     def resolve(self, version='123'):
         """Use the public schema-2 entry, including the real schema-1 identity flow."""
@@ -146,7 +154,7 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
         """A warm view is frozen; it cannot authorize a new damaged formal read."""
         first = self.resolve()
         detail = self.f.detail(first)
-        graph = self.f.disk.new/'engine/method-structure.tsv'
+        graph = self.fixed_directory(self.f.disk.new)/('engine/method-structure.tsv.gz' if getattr(self,'fixed_storage',None) else 'engine/method-structure.tsv')
         saved = graph.read_bytes()
         for damage in ('missing','corrupt'):
             with self.subTest(damage=damage):
@@ -224,7 +232,7 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
             self.assertEqual(graph.call_count,1)
             self.store.get_report(self.f.disk.cycle)
             self.assertEqual(graph.call_count,2)
-            path = packed/'engine/method-structure.tsv.gz'
+            path = self.fixed_directory(packed)/'engine/method-structure.tsv.gz'
             path.write_bytes(path.read_bytes()[:-1])
             with self.assertRaises(CoverageReportError):
                 self.resolve('124')

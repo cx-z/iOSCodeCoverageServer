@@ -191,3 +191,9 @@ surviving formal/history/recovery/failed attempt. A missing bound dependency blo
 the Cycle; it cannot use an equal candidate or online cache. Nonempty isolated
 apply and post-isolation keeper validation remain required. See
 [fixed-data contract](android_formal_fixed_storage.md).
+
+A03b1 adds explicit independent same-Build fixed references without changing this
+contract’s graph/intermediate/raw/provenance rules. Fixed object dependency trees
+are validated and retained through offline apply, including after candidate
+isolation; no orphan-object collection or legacy migration is enabled. See
+[shared fixed storage](android_fixed_storage.md).

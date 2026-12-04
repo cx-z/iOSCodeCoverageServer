@@ -19,6 +19,9 @@ No HTTP status selection, browser rendering, LLVM/Git analysis, or GitLab networ
 - `analysis_state.py`: `AnalysisStateStore` generation state machine.
 - `build_evidence.py`: scheduler-owned atomic pointers to completed independent Build analysis, separate from formal Cycle success and from cleanup authorization.
 - `reports.py`: `CoverageReportStore` safe latest-success projection.
+  Physical output inventory excludes only the result-root completion record;
+  nested files with the same name remain ordinary outputs requiring declaration,
+  size and SHA-256 validation.
 - `android_selection.py`: versioned read-only Android selection. Only verified
   whole-Build duplicates with an earlier exact Run-superset consumer can be
   omitted, preserving first-hit input/export provenance. Unproven results remain.
@@ -94,3 +97,20 @@ and two cold slots. Warm views reuse only their frozen contents. This reference
 is not a validated formal report or offline proof. Legacy formats retain their
 existing checks. No separate validation cache or selection proof runs in the
 formal reader. See `docs/android_formal_fixed_storage.md`.
+
+A03b1 `inputs.fixed_storage: android-independent-fixed-reference/1` preserves
+raw/1 local raw/classification/merged-exec duties and replaces fixed local roles
+with completion-bound `fixed-reference.json`. `storage/android_fixed_contract.py`
+resolves only `android-fixed/<cycle>/<build>/<fixed-input-sha>`;
+`analysis/android/fixed_storage.py` publishes/validates/re-fsyncs exact staged bytes
+before dependent success. Identity binds all non-Run producer inputs; manifest
+binds class/source/selection and engine binds helper/ASM/JDK/policies. Object
+completion binds physical roles, descriptor retains logical graph identity.
+Formal/current recovery and history resolve through exact independent completions.
+Evidence/selection compare resolved full facts. Offline cleanup retains all fixed
+objects, binds complete dependency trees and verifies them again after candidate
+isolation; unknown objects/staging are not collected. MR discovery remains local,
+full object/graph scans remain within the existing cold Future/two slots, hot
+views stay frozen. Legacy local duties remain mandatory. This is persistence
+reuse only: helper generation/Java/staging peaks remain. See
+`docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.

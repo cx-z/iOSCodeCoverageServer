@@ -131,11 +131,12 @@ class SecureRuntimeDeletion:
     def delete_tree(
         self, relative_path: Path, expected_entries: Sequence[TreeEntry], *,
         retained_tree: Optional[Tuple[Path, Sequence[TreeEntry]]] = None,
+        retained_trees: Sequence[Tuple[Path, Sequence[TreeEntry]]] = (),
     ) -> None:
         """Isolates, verifies an optional keeper and the candidate, then removes it.
 
         The caller holds runtime writer exclusion throughout. A required keeper
-        is rechecked after isolation; any failure leaves the candidate intact in
+        and any external dependency trees are rechecked after isolation; any failure leaves the candidate intact in
         quarantine. Candidate verification remains immediately before removal.
         """
 
@@ -143,6 +144,8 @@ class SecureRuntimeDeletion:
         quarantine = self._require_quarantine_descriptor()
         if retained_tree is not None:
             self.verify_tree(*retained_tree)
+        for dependency in retained_trees:
+            self.verify_tree(*dependency)
         self._verify_tree_entry(quarantine, quarantined_name, expected_entries)
         self._delete_directory(quarantine, quarantined_name)
 

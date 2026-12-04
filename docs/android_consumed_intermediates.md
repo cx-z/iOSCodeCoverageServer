@@ -66,3 +66,9 @@ sampled peaks. Do not count earlier gzip/raw-reuse savings or fixture reclamatio
 A03a changes only new formal fixed-data ownership via
 `android-formal-fixed-reference/1`; consumed policy and independent duties remain.
 See [fixed references](android_formal_fixed_storage.md).
+
+A03b1 adds explicit independent same-Build fixed references without changing this
+contract’s graph/intermediate/raw/provenance rules. Fixed object dependency trees
+are validated and retained through offline apply, including after candidate
+isolation; no orphan-object collection or legacy migration is enabled. See
+[shared fixed storage](android_fixed_storage.md).

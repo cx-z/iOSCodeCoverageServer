@@ -148,3 +148,20 @@ candidate discovery still permits formal fallback when that physical dependency
 is intact. Raw export/provenance, compiled-gray limitations and issued snapshots
 retain their existing meanings. Legacy raw-reference formal keeps local fixed
 copies. See `docs/android_formal_fixed_storage.md`.
+
+A03b1 `inputs.fixed_storage: android-independent-fixed-reference/1` preserves
+raw/1 local raw/classification/merged-exec duties and replaces fixed local roles
+with completion-bound `fixed-reference.json`. `storage/android_fixed_contract.py`
+resolves only `android-fixed/<cycle>/<build>/<fixed-input-sha>`;
+`analysis/android/fixed_storage.py` publishes/validates/re-fsyncs exact staged bytes
+before dependent success. Identity binds all non-Run producer inputs; manifest
+binds class/source/selection and engine binds helper/ASM/JDK/policies. Object
+completion binds physical roles, descriptor retains logical graph identity.
+Formal/current recovery and history resolve through exact independent completions.
+Evidence/selection compare resolved full facts. Offline cleanup retains all fixed
+objects, binds complete dependency trees and verifies them again after candidate
+isolation; unknown objects/staging are not collected. MR discovery remains local,
+full object/graph scans remain within the existing cold Future/two slots, hot
+views stay frozen. Legacy local duties remain mandatory. This is persistence
+reuse only: helper generation/Java/staging peaks remain. See
+`docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.

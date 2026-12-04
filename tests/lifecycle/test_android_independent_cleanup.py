@@ -42,6 +42,9 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             independent=True,historical_evidence=[],history_policy='graph/3')
         if getattr(self,'independent_format',None):
             self.inputs['independent_format'] = self.independent_format
+        if getattr(self,'fixed_storage',None):
+            from ioscoverage.analysis.android.structure_storage import FORMAT as GRAPH_FORMAT
+            self.inputs.update(fixed_storage=self.fixed_storage,structure_storage=GRAPH_FORMAT)
         if getattr(self,'intermediate_storage',None):
             self.inputs['intermediate_storage'] = self.intermediate_storage
         self.snapshot = dict(cycles=[dict(id=self.cycle)],builds=[dict(id=self.build,cycle_id=self.cycle,
@@ -124,6 +127,9 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
         if inputs.get('structure_storage'):
             from ioscoverage.analysis.android.structure_storage import compress
             compress(staged/'engine/method-structure.tsv')
+        if inputs.get('fixed_storage'):
+            from ioscoverage.analysis.android.fixed_storage import externalize
+            externalize(CoverageReportStore(self.paths.analysis_dir,None),staged,inputs)
         dest = self.paths.analysis_dir/'android-build'/inputs['cycle_id']/inputs['build_id']/identity(inputs)
         publish(staged,dest,'cycle_input_set_sha256',identity(inputs))
         return dest

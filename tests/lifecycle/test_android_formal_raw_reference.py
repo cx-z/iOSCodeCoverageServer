@@ -22,6 +22,7 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
         self.f = fixture.AndroidIndependentCleanupTests()
         self.f.independent_format = RAW_FORMAT
         self.f.intermediate_storage = getattr(self,'intermediate_storage',None)
+        self.f.fixed_storage = getattr(self,'fixed_storage',None)
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
         self.store = CoverageReportStore(self.f.paths.analysis_dir,None)
@@ -39,7 +40,7 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
                 from ioscoverage.storage.android_formal_contract import is_fixed_output
                 if is_fixed_output(path.relative_to(raw).as_posix()):
                     continue
-            if path.is_file() and path.name not in ('inputs.json','summary.json','commands.json','line-evidence.json','complete.json'):
+            if path.is_file() and path.name not in ('inputs.json','summary.json','commands.json','line-evidence.json','complete.json','fixed-reference.json'):
                 target = staged/path.relative_to(raw)
                 target.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(path,target)

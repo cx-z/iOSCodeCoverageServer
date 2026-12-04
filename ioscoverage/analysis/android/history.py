@@ -57,11 +57,20 @@ def inherit(bundle, evidence, structure_text, historical, metadata_text, exclusi
     prepared = []
     for entry in historical:
         directory = entry['directory']
-        old_bundle = {name:(directory/name).read_bytes() for name in ('source-index.json','class-index.json')}
+        from ioscoverage.storage.reports import CoverageReportStore
+        from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed
+        store = CoverageReportStore(directory.parents[3],None)
+        inputs = store._load_json(directory/'inputs.json')
+        complete = store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',entry['input_sha'])
+        from .publication import file_identity
+        if file_identity(directory/'complete.json')['sha256'] != entry['completion_sha']:
+            raise ValueError('historical completion differs')
+        fixed = resolve_fixed(store,directory,inputs,complete['outputs'])['directory']
+        old_bundle = {name:(fixed/name).read_bytes() for name in ('source-index.json','class-index.json')}
         for source in json.loads(old_bundle['source-index.json'])['files']:
-            old_bundle[source['archive_path']] = (directory/'source-snapshots'/source['sha256']).read_bytes()
-        old_methods = methods(directory/'engine/method-structure.tsv')
-        old_origins = SourceOrigins(old_bundle,(directory/'engine/class-metadata.tsv').read_text(),
+            old_bundle[source['archive_path']] = (fixed/'source-snapshots'/source['sha256']).read_bytes()
+        old_methods = methods(fixed/'engine/method-structure.tsv')
+        old_origins = SourceOrigins(old_bundle,(fixed/'engine/class-metadata.tsv').read_text(),
                                    json.loads((directory/'line-evidence.json').read_bytes()).get('instrumentation_exclusions',[]))
         bind(old_methods,old_origins)
         old_lines = {(l['source_root_id'],l['path'],l['line']):l for l in json.loads((directory/'line-evidence.json').read_bytes())['lines']}

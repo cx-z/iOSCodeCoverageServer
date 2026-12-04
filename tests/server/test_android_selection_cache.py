@@ -27,6 +27,7 @@ class AndroidSelectionCacheTests(unittest.TestCase):
         self.disk = disk_harness.AndroidIndependentCleanupTests()
         self.disk.independent_format = getattr(self,'independent_format',None)
         self.disk.intermediate_storage = getattr(self,'intermediate_storage',None)
+        self.disk.fixed_storage = getattr(self,'fixed_storage',None)
         self.disk.setUp()
         self.addCleanup(self.disk.doCleanups)
         self.git = git_harness.AndroidHistoryTests()

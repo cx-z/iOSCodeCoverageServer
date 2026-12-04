@@ -116,6 +116,8 @@ class AndroidCycleAnalyzer:
             # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
             inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
+            from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED_STORAGE
+            inputs['fixed_storage'] = FIXED_STORAGE
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             from ioscoverage.storage.reports import CoverageReportStore
             from ioscoverage.storage.android_formal_contract import FIXED_FORMAT as FORMAL_FORMAT,resolve,is_fixed_output,validate_outputs as validate_formal_outputs
@@ -138,7 +140,10 @@ class AndroidCycleAnalyzer:
                 from ioscoverage.storage.reports import CoverageReportStore
                 complete = CoverageReportStore(self.root,None)._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
                 validate_outputs(inputs,complete['outputs'])
-                validate_snapshots(json.loads((final_cycle/'source-index.json').read_bytes()),complete['outputs'])
+                from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed
+                fixed = resolve_fixed(store,final_cycle,inputs,complete['outputs'])
+                validate_snapshots(store._load_json(fixed['directory']/'source-index.json'),fixed['outputs'])
+                sync_result(fixed['directory'])
                 if json.loads((final_cycle/'inputs.json').read_bytes()) != inputs:
                     raise ValueError('published Android independent input identity differs')
                 sync_result(final_cycle)
@@ -195,7 +200,7 @@ class AndroidCycleAnalyzer:
                 # Only invocation-local duties are copied. Fixed roles resolve
                 # through the exact verified current raw, never a latest pointer.
                 for name in raw['completion']['outputs']:
-                    if name in ('inputs.json','summary.json','commands.json','line-evidence.json') or is_fixed_output(name):
+                    if name in ('inputs.json','summary.json','commands.json','line-evidence.json','fixed-reference.json') or is_fixed_output(name):
                         continue
                     target = staging/name
                     target.parent.mkdir(parents=True,exist_ok=True)
@@ -204,10 +209,10 @@ class AndroidCycleAnalyzer:
                 # report metadata limit; resolve already verified its full bytes.
                 evidence = json.loads((raw['directory']/'line-evidence.json').read_bytes())['lines']
                 classification = store._load_json(staging/'source-classification.json')
-                bundle = {name:(raw['directory']/name).read_bytes() for name in
+                bundle = {name:(raw['fixed_directory']/name).read_bytes() for name in
                           ('source-index.json','class-index.json','build-chain.json')}
                 for source in json.loads(bundle['source-index.json'])['files']:
-                    bundle[source['archive_path']] = (raw['directory']/'source-snapshots'/source['sha256']).read_bytes()
+                    bundle[source['archive_path']] = (raw['fixed_directory']/'source-snapshots'/source['sha256']).read_bytes()
                 exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
                 chain = json.loads(bundle['build-chain.json'])
                 write(staging/'inputs.json',inputs)
@@ -217,8 +222,8 @@ class AndroidCycleAnalyzer:
             summary['variant'] = manifest['variant']
             if not independent:
                 from .history import inherit
-                formal_evidence = inherit(bundle,evidence,raw['directory']/'engine/method-structure.tsv',historical,
-                    (raw['directory']/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
+                formal_evidence = inherit(bundle,evidence,raw['fixed_directory']/'engine/method-structure.tsv',historical,
+                    (raw['fixed_directory']/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
                 write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
                 lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
                 summary.update(lines=counts,per_file=per_file,
@@ -234,9 +239,11 @@ class AndroidCycleAnalyzer:
                 sync_result(staging)
                 for name in sorted(CONSUMED_OUTPUTS):
                     (staging/name).unlink()
+                from .fixed_storage import externalize
+                fixed = externalize(store,staging,inputs)
                 outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
                 validate_outputs(inputs,outputs)
-                validate_snapshots(json.loads(bundle['source-index.json']),outputs)
+                validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
             else:
                 # Recheck the persistent dependency at the publication boundary.
                 resolve(store,inputs)

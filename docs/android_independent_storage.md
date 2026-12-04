@@ -20,7 +20,7 @@ physical SHA/size verification remain unchanged.
 | --- | --- | --- |
 | `line-evidence.json` | `history.inherit`, independent MR adapter, full evidence identity | Keep complete Build counters, contributors, states, exclusions and external classes |
 | `source-classification.json` | MR compiled exclusions and formal classification | Keep frozen classifications |
-| Source/class/chain indexes, source snapshots, class metadata and method graph | History origins/correspondence/compiler proof; selection | Keep complete identities and bytes, including root/module and SourceFile/SMAP |
+| Source/class/chain indexes, source snapshots, class metadata and method graph | History origins/correspondence/compiler proof; selection | Keep complete identities and bytes locally or through explicit A03b1 fixed dependency, including root/module and SourceFile/SMAP |
 | `inputs.json`, `commands.json`, `complete.json` | Replay, discovery, completion verification and cleanup | Keep actual input/tool/policy identities and physical output descriptors |
 | `summary.json` | Analyzer replay and MR adapter's `completed_at` | Keep status, engine/platform, Cycle/Build/input identity, variant and actual completion time |
 | `build-source-files/*.json`, `summary.build_source_files` | Formal `reports.get_file`; legacy selection comparison | Do not calculate or write for new independent |
@@ -113,8 +113,9 @@ The older raw-reference formal retains copies of fixed data and merged exec.
 New fixed-reference formal retains merged exec and classification locally and
 resolves fixed roles through the exact same current raw completion. A06a separately versions
 consumed XML/method-lines omission with `inputs.intermediate_storage`; see
-[consumed intermediates](android_consumed_intermediates.md). There is no independent shared A03
-fixed-object layer, A04 decision-table representation or A05 lazy source materialization.
+[consumed intermediates](android_consumed_intermediates.md). A03b1 adds same-Build completed fixed objects under a separate
+[fixed storage contract](android_fixed_storage.md); A04 decision tables and A05
+lazy source materialization remain unimplemented.
 The full formal decision representation may repeat counters needed by its existing
 contract; only the separate canonical raw file is externalized here.
 
@@ -166,7 +167,7 @@ trees and dependencies; keeper validation after isolation remains mandatory.
 
 The existing private staging, file/directory fsync, completion verification,
 atomic rename, retained failures and post-Cycle publication recovery remain the
-publication boundary. No general shared-object layer, DB migration, new cache, retention policy
+publication boundary. No general object framework, DB migration, new cache, retention policy
 or original-input deletion is introduced. The current raw is an explicit
 immutable independent dependency.
 
@@ -194,3 +195,9 @@ rather than byte-exact restoration of an old completion. Keep all retained forma
 raw/history dependencies until an independently verified cleanup plan proves
 otherwise. No deploy, restart, pointer switch or real deletion is part of the
 source/isolated-validation operation.
+
+A03b1 new inputs also carry `fixed_storage: android-independent-fixed-reference/1`.
+Local raw/classification/merged exec remain; fixed roles resolve through a
+completion-bound local reference to one completed same-Cycle/Build object. Legacy
+local duties are unchanged. All consuming paths and offline cleanup follow this
+explicit dependency; see [fixed storage](android_fixed_storage.md).

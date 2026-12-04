@@ -1,9 +1,10 @@
 # Android formal fixed-data references
 
 `android-formal-fixed-reference/1` extends the exact `current_raw` dependency.
-Only new formal results omit their fixed-data copies. Independent still generates
-and retains its own complete fixed data for every actual Run-set. There is no
-Build object pool, cross-Run independent sharing, CAS or old-result migration.
+Only new formal results omit their fixed-data copies. A03a originally retained fixed data in every independent. New A03b1
+independents may resolve completed same-Build fixed objects; see
+[shared fixed storage](android_fixed_storage.md). Formal still follows its exact
+current raw, with no separate discovery or old-result migration.
 
 ## Actual consumption and ownership
 
@@ -106,8 +107,8 @@ retained originals. Never add fixed files to an already published new formal or
 rewrite completion/history identities. Exact old restoration needs exact backup
 bytes; recomputation may yield new completion time/SHA. Preserve later inputs.
 
-Savings concern new formal copies only. Independent across Runs still repeats
-these fixed data. Include all completion/input/command/index/log overhead in
+A03a savings concern formal copies only. A03b1 separately eliminates repeated
+independent fixed persistence; its identity and accounting are documented above. Include all completion/input/command/index/log overhead in
 matched measurements against the immediately preceding producer; do not recount
 gzip, raw/Java reuse, independent duty reduction or XML/TSV trimming. References
 retain dependencies and do not free old production bytes. Direct formal report

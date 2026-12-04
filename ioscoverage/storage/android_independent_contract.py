@@ -19,6 +19,11 @@ def required_outputs(inputs):
         if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
             raise ValueError('unsupported Android intermediate storage')
         required = required | {'engine/merged.exec'}
+    if 'fixed_storage' in inputs:
+        from .android_fixed_contract import FORMAT as FIXED_FORMAT,FIXED_OUTPUTS,REFERENCE
+        if inputs['fixed_storage'] != FIXED_FORMAT or inputs.get('independent_format') != FORMAT:
+            raise ValueError('unsupported Android independent fixed storage')
+        required = (required-FIXED_OUTPUTS) | {REFERENCE,'commands.json'}
     return required
 
 
@@ -41,6 +46,11 @@ def validate_outputs(inputs, outputs):
             name in ('formal-line-evidence.json', 'cumulative-line-coverage.json')
             or name.startswith('build-source-files/') for name in outputs):
         raise ValueError('unexpected Android independent presentation output')
+    if 'fixed_storage' in inputs:
+        from .android_fixed_contract import is_fixed_output
+        if any(is_fixed_output(n) for n in outputs):
+            raise ValueError('unexpected Android independent fixed mirror')
+        return
     graph = set(outputs) & {'engine/method-structure.tsv',
         'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'}
     if graph not in ({'engine/method-structure.tsv'},

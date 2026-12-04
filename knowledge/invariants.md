@@ -76,7 +76,7 @@ independent input, separate from formal inherited decisions. Legacy raw-referenc
 all full-source materialization remain local. New
 `android-formal-fixed-reference/1` also binds fixed roles through that same exact
 completion; missing/damaged fixed roles or logical graph reject its read. It
-protects the entire independent, without cross-Run independent sharing.
+protects the entire independent and its optional exact same-Build fixed dependency.
 MR-only local identity discovery does not validate external fixed-reference
 data or authorize deletion. The existing Future/two cold slots own that full
 validation before a new MR snapshot is issued; hot refreshes retain frozen
@@ -91,3 +91,20 @@ new success declares the retained set. Old completion-declared outputs remain
 mandatory. The trim policy is preserved in formal current-raw derivation and
 non-Run selection identity; it cannot authorize cross-policy substitution or
 in-place mutation. Merged exec and original inputs remain retained.
+
+A03b1 `inputs.fixed_storage: android-independent-fixed-reference/1` preserves
+raw/1 local raw/classification/merged-exec duties and replaces fixed local roles
+with completion-bound `fixed-reference.json`. `storage/android_fixed_contract.py`
+resolves only `android-fixed/<cycle>/<build>/<fixed-input-sha>`;
+`analysis/android/fixed_storage.py` publishes/validates/re-fsyncs exact staged bytes
+before dependent success. Identity binds all non-Run producer inputs; manifest
+binds class/source/selection and engine binds helper/ASM/JDK/policies. Object
+completion binds physical roles, descriptor retains logical graph identity.
+Formal/current recovery and history resolve through exact independent completions.
+Evidence/selection compare resolved full facts. Offline cleanup retains all fixed
+objects, binds complete dependency trees and verifies them again after candidate
+isolation; unknown objects/staging are not collected. MR discovery remains local,
+full object/graph scans remain within the existing cold Future/two slots, hot
+views stay frozen. Legacy local duties remain mandatory. This is persistence
+reuse only: helper generation/Java/staging peaks remain. See
+`docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.

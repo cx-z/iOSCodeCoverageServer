@@ -349,7 +349,12 @@ class AndroidStructureStorageTests(unittest.TestCase):
             for name in ('lines','per_file','changed_line_coverage_percent','build_source_files'):
                 self.assertNotIn(name,independent.summary)
             self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
-            self.assertEqual(methods(independent.output_directory/'engine/method-structure.tsv'), methods(self.text))
+            from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed
+            independent_inputs = json.loads((independent.output_directory/'inputs.json').read_bytes())
+            independent_outputs = json.loads((independent.output_directory/'complete.json').read_bytes())['outputs']
+            fixed = resolve_fixed(CoverageReportStore(self.root/'analysis',None),independent.output_directory,independent_inputs,independent_outputs)
+            self.assertEqual(methods(fixed['directory']/'engine/method-structure.tsv'), methods(self.text))
+            self.assertFalse((independent.output_directory/'engine/method-structure.tsv.gz').exists())
             if raw_size is not None:
                 raw_path = independent.output_directory/'line-evidence.json'
                 self.assertEqual(raw_path.stat().st_size,raw_size)

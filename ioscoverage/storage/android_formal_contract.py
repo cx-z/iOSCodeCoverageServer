@@ -7,14 +7,7 @@ from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTP
 
 FORMAT = 'android-formal-raw-reference/1'
 FIXED_FORMAT = 'android-formal-fixed-reference/1'
-FIXED_OUTPUTS = frozenset(('source-index.json','class-index.json','build-chain.json',
-    'engine/class-metadata.tsv','engine/method-structure.tsv',
-    'engine/method-structure.tsv.gz','engine/method-structure.tsv.storage.json'))
-
-
-def is_fixed_output(name):
-    """Only contract-owned roles may resolve through the exact current raw owner."""
-    return name in FIXED_OUTPUTS or name.startswith('source-snapshots/')
+from .android_fixed_contract import FIXED_OUTPUTS,is_fixed_output
 
 
 def validate_outputs(inputs, outputs):
@@ -84,36 +77,42 @@ def resolve(store, inputs, *, full=True):
             or outputs['line-evidence.json'] != ref['export']):
         raise ValueError('Android formal raw inputs or export differ')
     validate_independent_outputs(actual,outputs)
+    from .android_fixed_contract import resolve as resolve_fixed
+    fixed = resolve_fixed(store,directory,actual,outputs)
+    fixed_directory = fixed['directory']
+    fixed_outputs = fixed['outputs']
     if full:
         store._validate_result_directory(directory,'complete.json','cycle_input_set_sha256',sha)
-        validate_snapshots(store._load_json(directory/'source-index.json'),outputs)
+        validate_snapshots(store._load_json(fixed_directory/'source-index.json'),fixed_outputs)
     elif file_identity(directory/'line-evidence.json') != ref['export']:
         raise ValueError('Android formal raw export changed')
     if inputs['formal_format'] == FIXED_FORMAT:
         # The physical completion already binds each role's SHA/size. Do not
         # duplicate thousands of descriptors inside formal inputs or follow paths
         # supplied by a caller. Only fixed sibling roles and digest snapshots exist.
-        index = store._load_json(directory/'source-index.json')
-        validate_snapshots(index,outputs)
+        index = store._load_json(fixed_directory/'source-index.json')
+        validate_snapshots(index,fixed_outputs)
         snapshots = {'source-snapshots/'+s['sha256'] for s in index['files']}
-        roles = {name for name in outputs if is_fixed_output(name)}
+        roles = set(fixed_outputs)
         if roles - FIXED_OUTPUTS != snapshots:
             raise ValueError('Android fixed snapshot inventory differs')
         for name in roles:
             safe = store._safe_relative_name(name)
-            if (directory/safe).parent.is_symlink():
+            if (fixed_directory/safe).parent.is_symlink():
                 raise ValueError('unsafe Android fixed role ancestry')
-            if not full and file_identity(directory/safe) != outputs[name]:
+            if not full and 'fixed_storage' not in actual and file_identity(fixed_directory/safe) != fixed_outputs[name]:
                 raise ValueError('Android fixed output changed')
-            if name in snapshots and outputs[name]['sha256'] != name.split('/')[1]:
+            if name in snapshots and fixed_outputs[name]['sha256'] != name.split('/')[1]:
                 raise ValueError('Android fixed source identity differs')
         from ioscoverage.analysis.android.structure_storage import FORMAT as GRAPH_FORMAT,rows
         if 'structure_storage' in actual and (actual['structure_storage'] != GRAPH_FORMAT
-                or 'engine/method-structure.tsv' in outputs):
+                or 'engine/method-structure.tsv' in fixed_outputs):
             raise ValueError('Android fixed graph representation differs')
         # Exhaust the bounded codec, including gzip EOF/CRC and logical SHA/size.
-        for _ in rows(directory/'engine/method-structure.tsv'):
-            pass
+        if 'fixed_storage' not in actual:
+            for _ in rows(fixed_directory/'engine/method-structure.tsv'):
+                pass
     if file_identity(directory/'complete.json') != ref['completion']:
         raise ValueError('Android formal raw completion changed during validation')
-    return dict(directory=directory,inputs=actual,completion=complete,reference=ref)
+    return dict(directory=directory,inputs=actual,completion=complete,reference=ref,
+                fixed_directory=fixed_directory,fixed_outputs=fixed_outputs)

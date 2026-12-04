@@ -45,12 +45,16 @@ class AndroidIndependentCleaner:
                     for candidate in plan['candidates']:
                         for entry in (candidate,candidate['replacement_tree']):
                             secure.verify_tree(entry['relative'],[tuple(x) for x in entry['tree']])
+                    for entry in plan.get('fixed_dependencies',[]):
+                        secure.verify_tree(entry['relative'],[tuple(x) for x in entry['tree']])
                     if identity(self.audit._snapshot()) != plan['snapshot_sha256']:
                         raise RuntimeCleanupError('android_snapshot_changed','Android lifecycle state changed')
                     for candidate in plan['candidates']:
                         keeper = candidate['replacement_tree']
                         secure.delete_tree(candidate['relative'],[tuple(x) for x in candidate['tree']],
-                            retained_tree=(keeper['relative'],[tuple(x) for x in keeper['tree']]))
+                            retained_tree=(keeper['relative'],[tuple(x) for x in keeper['tree']]),
+                            retained_trees=[(d['relative'],[tuple(x) for x in d['tree']])
+                                for d in plan.get('fixed_dependencies',[])])
                 return dict(plan,dry_run=False,released_bytes=plan['logical_bytes'])
         except RuntimeLockError as error:
             raise RuntimeCleanupError('service_running','Stop the service and drain readers before Android cleanup') from error
@@ -99,7 +103,7 @@ class AndroidIndependentCleaner:
                     or (directory/'upload.sha256').read_text().strip() != old['payload_sha256']):
                 raise ValueError('Android original Run changed')
 
-    def _formal_dependencies(self, cycle_id, known):
+    def _formal_dependencies(self, cycle_id, known, fixed_dependencies):
         """Protect every retained formal/history/recovery input and exact completion SHA.
 
         Protecting all surviving formal results is deliberately stronger than the
@@ -162,6 +166,12 @@ class AndroidIndependentCleaner:
             inputs = store._load_json(path)
             if inputs.get('cycle_id') != cycle_id:
                 continue
+            if 'fixed_storage' in inputs and inputs.get('independent') is True:
+                from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed,REFERENCE
+                if (path.parent/REFERENCE).exists():
+                    fixed = resolve_fixed(store,path.parent,inputs,{REFERENCE:file_identity(path.parent/REFERENCE)})
+                    tree = self._tree(fixed['directory'])
+                    fixed_dependencies[tree['relative']] = tree
             if 'formal_format' in inputs or 'current_raw' in inputs:
                 dependency = resolve(store,inputs)
                 current = dependency['reference']['input_set_sha256']
@@ -184,6 +194,7 @@ class AndroidIndependentCleaner:
         runs = {r['id']:r for r in snapshot['runs']}
         states = {s['cycle_id']:s for s in snapshot['states']}
         candidates, retained, dependencies = [], [], []
+        fixed_dependencies = {}
         for cycle in snapshot['cycles']:
             cycle_id = cycle['id']
             members = [b for b in builds.values() if b['cycle_id']==cycle_id]
@@ -197,7 +208,11 @@ class AndroidIndependentCleaner:
             try:
                 blocked = 'independent_identity_unproven'
                 for ref in refs:
-                    known[ref['input_set_sha256']] = metadata(self.paths.analysis_dir,cycle_id,ref,require_contract=False)
+                    item = metadata(self.paths.analysis_dir,cycle_id,ref,require_contract=False)
+                    known[ref['input_set_sha256']] = item
+                    if 'fixed_storage' in item['inputs']:
+                        tree = self._tree(item['fixed']['directory'])
+                        fixed_dependencies[tree['relative']] = tree
                 all_dirs = list((self.paths.analysis_dir/'android-build'/cycle_id).glob('*/*'))
                 if len(all_dirs) != len(refs):
                     raise ValueError('incomplete independent recovery result')
@@ -205,7 +220,7 @@ class AndroidIndependentCleaner:
                 state = states.get(cycle_id,{})
                 if state.get('latest_success_generation') is not None:
                     CoverageReportStore(self.paths.analysis_dir,_FixedAnalysisState(state)).get_report(cycle_id)
-                protected, markers = self._formal_dependencies(cycle_id,known)
+                protected, markers = self._formal_dependencies(cycle_id,known,fixed_dependencies)
                 dependencies.extend(markers)
                 blocked = 'pending_or_running_work'
                 if (any(s['status'] in ('queued','running') for s in snapshot['states'])
@@ -250,4 +265,5 @@ class AndroidIndependentCleaner:
         return dict(schema_version=1,policy='android-independent-cleanup/1',
             runtime_root=str(self.paths.root),snapshot_sha256=identity(snapshot),dry_run=True,
             candidates=candidates,retained=retained,dependencies=dependencies,
+            fixed_dependencies=[fixed_dependencies[k] for k in sorted(fixed_dependencies)],
             logical_bytes=sum(c['size'] for c in candidates))
