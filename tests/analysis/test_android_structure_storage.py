@@ -371,12 +371,13 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(len(formal_directories),1)
             formal_directory = formal_directories[0].parent
             self.assertFalse((formal_directory/'line-evidence.json').exists())
-            from ioscoverage.storage.android_formal_contract import FIXED_FORMAT,is_fixed_output
+            from ioscoverage.storage.android_formal_contract import DELTA_FORMAT,is_fixed_output,resolve
+            from ioscoverage.storage.android_formal_evidence import load as load_formal,OUTPUT
             formal_outputs = json.loads((formal_directory/'complete.json').read_bytes())['outputs']
             self.assertFalse(any(is_fixed_output(name) for name in formal_outputs))
             self.assertFalse(any(is_fixed_output(p.relative_to(formal_directory).as_posix())
                 for p in formal_directory.rglob('*')))
-            self.assertEqual(json.loads((formal_directory/'inputs.json').read_bytes())['formal_format'],FIXED_FORMAT)
+            self.assertEqual(json.loads((formal_directory/'inputs.json').read_bytes())['formal_format'],DELTA_FORMAT)
             self.assertIn('source-classification.json',formal_outputs)
             formal_inputs = json.loads((formal_directory/'inputs.json').read_bytes())
             from ioscoverage.storage.android_independent_contract import INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS
@@ -388,7 +389,10 @@ class AndroidStructureStorageTests(unittest.TestCase):
                     self.assertFalse((directory/name).exists())
                 self.assertEqual((directory/'engine/merged.exec').read_bytes(),b'merged exec fixture')
             self.assertEqual(formal_inputs['current_raw']['export'],file_identity(independent.output_directory/'line-evidence.json'))
-            self.assertEqual(json.loads((formal_directory/'formal-line-evidence.json').read_bytes())['lines'],
+            self.assertFalse((formal_directory/'formal-line-evidence.json').exists())
+            self.assertIn(OUTPUT,formal_outputs)
+            store = CoverageReportStore(self.root/'analysis',None)
+            self.assertEqual(load_formal(store,formal_directory,formal_inputs,resolve(store,formal_inputs),expand=True)['lines'],
                 json.loads((independent.output_directory/'line-evidence.json').read_bytes())['lines'])
             helper_count = invoked.call_count
             self.assertEqual(helper_count,1)

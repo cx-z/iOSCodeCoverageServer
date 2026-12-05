@@ -81,7 +81,7 @@ def load(runtime_root):
     identity['policy_sources'].update({'storage/'+name:digest(storage / name) for name in
         ('android_class.py','android_smap.py','android_smap_lines.py','android_source_mapping.py','android_bundle.py','android_agp_policy.py',
          'android_dex.py','android_probe.py','android_d8_policy.py','android_exec.py',
-         'android_formal_contract.py','android_independent_contract.py','android_fixed_contract.py')})
+         'android_formal_contract.py','android_formal_evidence.py','android_independent_contract.py','android_fixed_contract.py')})
     mapping = Path(__file__).parent.parent / 'mapping'
     identity['policy_sources'].update({'mapping/'+name:digest(mapping / name) for name in
         ('jvm_source_non_executable.py','source_non_executable.py','source_comments.py','file_classification.py')})

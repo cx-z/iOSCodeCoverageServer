@@ -396,20 +396,24 @@ class CoverageReportStore:
                 inputs = self._load_json(cycle_dir/'inputs.json') if 'inputs.json' in completion['outputs'] else {}
                 if 'formal_format' in inputs or 'current_raw' in inputs:
                     from ioscoverage.analysis.android.publication import identity
-                    from ioscoverage.storage.android_formal_contract import FIXED_FORMAT,resolve,validate_outputs
+                    from ioscoverage.storage.android_formal_contract import has_fixed_reference,resolve,validate_outputs,validate_evidence
                     if identity(inputs) != cycle_input_sha:
                         raise ValueError('Android formal input identity differs')
                     validate_outputs(inputs,completion['outputs'])
-                    if defer_fixed_reference and inputs['formal_format'] == FIXED_FORMAT:
+                    if defer_fixed_reference and has_fixed_reference(inputs):
                         # Only resolver discovery may defer external reads. Full
                         # report/file/snapshot readers retain their own validation.
                         return result
                     raw = resolve(self,inputs,full=False)
-                    if inputs['formal_format'] == FIXED_FORMAT:
+                    validate_evidence(self,cycle_dir,inputs,raw=raw)
+                    if has_fixed_reference(inputs):
                         fixed_directory = raw['fixed_directory']
                     evidence_identity = dict(input_set_sha256=raw['reference']['input_set_sha256'],
                         export_sha256=raw['completion']['outputs']['line-evidence.json']['sha256'])
                 else:
+                    from ioscoverage.storage.android_formal_evidence import OUTPUT as DELTA_OUTPUT
+                    if DELTA_OUTPUT in completion['outputs']:
+                        raise ValueError('Android formal overlay lacks its versioned contract')
                     evidence_identity = dict(input_set_sha256=cycle_input_sha,
                         export_sha256=completion['outputs']['line-evidence.json']['sha256'])
                 result['android_evidence'] = dict(

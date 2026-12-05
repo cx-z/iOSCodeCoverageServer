@@ -10,7 +10,8 @@ from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion, SecureDel
 from ioscoverage.storage.android_evidence import references, file_identity
 from ioscoverage.storage.android_selection import metadata, selection, validate, replacement_reason
 from ioscoverage.storage.android_independent_contract import required_outputs
-from ioscoverage.storage.android_formal_contract import current_inputs,resolve,validate_outputs as validate_formal_outputs
+from ioscoverage.storage.android_formal_contract import (current_inputs,resolve,
+    validate_outputs as validate_formal_outputs,validate_evidence,validate_history)
 from ioscoverage.storage.reports import CoverageReportStore, CoverageReportError
 
 
@@ -125,10 +126,15 @@ class AndroidIndependentCleaner:
             # New formal inputs bind raw explicitly. Strip those formal-only
             # fields before deriving identity; never hash the reference itself.
             required_outputs(inputs)
+            from ioscoverage.storage.android_formal_evidence import OUTPUT as DELTA_OUTPUT
+            if DELTA_OUTPUT in complete['outputs'] and 'formal_format' not in inputs:
+                raise ValueError('Android formal overlay lacks its versioned contract')
             current = identity(current_inputs(inputs))
             if 'formal_format' in inputs or 'current_raw' in inputs:
                 validate_formal_outputs(inputs,complete['outputs'])
                 dependency = resolve(store,inputs)
+                validate_evidence(store,directory,inputs,raw=dependency)
+                validate_history(store,inputs)
                 if current not in known or dependency['reference']['completion'] != known[current]['reference']['completion']:
                     raise ValueError('Android formal current raw dependency not closed')
             if current in known:

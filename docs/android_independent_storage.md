@@ -1,7 +1,8 @@
 # Android independent raw storage
 
 New analyses publish `inputs.independent_format: android-independent-raw/1`.
-New formal uses `android-formal-fixed-reference/1` for raw and fixed data; see
+New formal uses `android-formal-evidence-delta/1` for compact decisions over the
+exact raw/fixed edge; see [formal evidence](android_formal_evidence_storage.md) and
 [fixed-data contract](android_formal_fixed_storage.md). The raw-reference-only
 format below retains its original local fixed-data duties.
 This independent contract limits independent results to same-Build raw facts, classification,
@@ -114,10 +115,12 @@ New fixed-reference formal retains merged exec and classification locally and
 resolves fixed roles through the exact same current raw completion. A06a separately versions
 consumed XML/method-lines omission with `inputs.intermediate_storage`; see
 [consumed intermediates](android_consumed_intermediates.md). A03b1 adds same-Build completed fixed objects under a separate
-[fixed storage contract](android_fixed_storage.md); A04 decision tables and A05
-lazy source materialization remain unimplemented.
-The full formal decision representation may repeat counters needed by its existing
-contract; only the separate canonical raw file is externalized here.
+[fixed storage contract](android_fixed_storage.md); A04a compact formal history overlays are documented in
+[formal evidence](android_formal_evidence_storage.md); other A04 tables and A05
+lazy source materialization remain separate future work.
+The older full formal decision representation retains its original duties. New
+A04a formal references raw facts and stores complete ordered history attempts;
+it does not change the independent raw contract.
 
 Writers and offline cleanup fully validate all independent outputs and snapshots
 before accepting the reference. Existing-result replay re-fsyncs the validated

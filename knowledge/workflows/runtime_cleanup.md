@@ -133,3 +133,12 @@ independent Java/OR remains; formal/replay remain zero Java. Paired helper sourc
 and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
+
+
+For `android-formal-evidence-delta/1`, offline formal dependency planning also
+validates the reconstructed complete proof and declared historical owners. The
+same exact current-raw edge closes through its fixed object; every surviving
+formal/history/previous/recovery/failed dependency remains protected. Selection
+still compares complete independent facts/provenance. Fresh candidate/keeper/
+object tree reproof after isolation remains mandatory; no object collection or
+automatic policy is added. See `docs/android_formal_evidence_storage.md`.

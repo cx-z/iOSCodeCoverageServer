@@ -122,3 +122,12 @@ independent Java/OR remains; formal/replay remain zero Java. Paired helper sourc
 and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
+
+
+`android_formal_evidence.py` owns `android-formal-evidence-delta/1`, a strict
+whole-Build history overlay over exact current raw. Its logical digest covers the
+reconstructed canonical schema-1 formal document plus LF, preserving types and
+array order; it never replaces physical raw/completion identity. The formal
+contract requires its new complete proof and rejects expanded/overlay mixtures.
+Report/file and cold MR snapshots validate it; discovery/hot views retain their
+existing ownership. See `docs/android_formal_evidence_storage.md`.

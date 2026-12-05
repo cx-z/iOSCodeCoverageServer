@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from ioscoverage.analysis.android.publication import identity,publish,write,file_identity,reference
 from ioscoverage.analysis.android.source_classification import POLICY
-from ioscoverage.storage.android_formal_contract import FORMAT,FIXED_FORMAT,is_fixed_output
+from ioscoverage.storage.android_formal_contract import FORMAT,FIXED_FORMAT,is_fixed_output,has_fixed_reference
 from ioscoverage.storage.android_independent_contract import FORMAT as RAW_FORMAT
 from ioscoverage.storage.reports import CoverageReportError
 from ioscoverage.lifecycle.cleanup import _FixedAnalysisState
@@ -59,12 +59,17 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         summary = dict(json.loads((f.directory/'summary.json').read_bytes()),cycle_input_set_sha256=new_sha)
         write(stage/'summary.json',summary)
         write(stage/'commands.json',[])
-        write(stage/'formal-line-evidence.json',dict(lines=[]))
+        from ioscoverage.storage.android_formal_evidence import FORMAT as DELTA_FORMAT,OUTPUT,encode
+        if inputs['formal_format'] == DELTA_FORMAT:
+            raw_rows = outputs['line-evidence.json']['lines']
+            write(stage/OUTPUT,encode(inputs,raw_rows,raw_rows))
+        else:
+            write(stage/'formal-line-evidence.json',dict(lines=[]))
         for name in ('class-index.json','build-chain.json','source-classification.json'):
             shutil.copyfile(raw/name,stage/name)
         (stage/'engine').mkdir()
         shutil.copyfile(raw/'engine/class-metadata.tsv',stage/'engine/class-metadata.tsv')
-        if inputs['formal_format'] == FIXED_FORMAT:
+        if has_fixed_reference(inputs):
             for p in list(stage.rglob('*')):
                 if p.is_file() and is_fixed_output(p.relative_to(stage).as_posix()):p.unlink()
         target = store.analysis_root/'cycle-coverage'/cycle/build/new_sha
@@ -92,7 +97,7 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         graph = raw/'engine/method-structure.tsv'
         graph_bytes = graph.read_bytes()
         graph.unlink()
-        if inputs['formal_format'] == FIXED_FORMAT:
+        if has_fixed_reference(inputs):
             with self.assertRaises(CoverageReportError):store.get_report(cycle)
             graph.write_bytes(graph_bytes)
         with patch.object(store,'_validate_result_directory',wraps=store._validate_result_directory) as checked:

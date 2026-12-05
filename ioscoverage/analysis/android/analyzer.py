@@ -120,7 +120,8 @@ class AndroidCycleAnalyzer:
             inputs['fixed_storage'] = FIXED_STORAGE
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
             from ioscoverage.storage.reports import CoverageReportStore
-            from ioscoverage.storage.android_formal_contract import FIXED_FORMAT as FORMAL_FORMAT,resolve,is_fixed_output,validate_outputs as validate_formal_outputs
+            from ioscoverage.storage.android_formal_contract import (DELTA_FORMAT as FORMAL_FORMAT,
+                resolve,is_fixed_output,validate_outputs as validate_formal_outputs,validate_evidence,validate_history)
             store = CoverageReportStore(self.root,None)
             raw = None
             if not independent:
@@ -154,6 +155,8 @@ class AndroidCycleAnalyzer:
                 store._validate_result_directory(final_orchestration,"complete.json","orchestration_input_sha256",result_sha)
                 complete = store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
                 validate_formal_outputs(inputs,complete['outputs'])
+                validate_evidence(store,final_cycle,inputs,raw=raw)
+                validate_history(store,inputs)
                 summary = json.loads((final_orchestration / "summary.json").read_bytes())
                 return CycleAnalysisOrchestrationResult(result_sha,final_orchestration,summary,True)
             if final_cycle.exists():
@@ -162,6 +165,8 @@ class AndroidCycleAnalyzer:
                 validate_formal_outputs(inputs,complete['outputs'])
                 if json.loads((final_cycle / "inputs.json").read_bytes()) != inputs:
                     raise ValueError("published Android input identity differs")
+                validate_evidence(store,final_cycle,inputs,raw=raw)
+                validate_history(store,inputs)
                 summary = json.loads((final_cycle / "summary.json").read_bytes())
                 return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
             if independent:
@@ -228,7 +233,8 @@ class AndroidCycleAnalyzer:
                 from .history import inherit
                 formal_evidence = inherit(bundle,evidence,raw['fixed_directory']/'engine/method-structure.tsv',historical,
                     (raw['fixed_directory']/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
-                write(staging/'formal-line-evidence.json',dict(schema_version=1,coverage_engine='jacoco',lines=formal_evidence))
+                from ioscoverage.storage.android_formal_evidence import encode,OUTPUT
+                write(staging/OUTPUT,encode(inputs,evidence,formal_evidence))
                 lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
                 summary.update(lines=counts,per_file=per_file,
                     changed_line_coverage_percent=(100*counts['covered']/counts['measurable'] if counts['measurable'] else None),
@@ -251,7 +257,9 @@ class AndroidCycleAnalyzer:
                 validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
             else:
                 # Recheck the persistent dependency at the publication boundary.
-                resolve(store,inputs)
+                raw = resolve(store,inputs)
+                validate_evidence(store,staging,inputs,raw=raw)
+                validate_history(store,inputs)
                 validate_formal_outputs(inputs,{p.relative_to(staging).as_posix():None
                     for p in staging.rglob('*') if p.is_file()})
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
@@ -275,9 +283,12 @@ class AndroidCycleAnalyzer:
         from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationResult
         inputs = json.loads((cycle_directory / "inputs.json").read_bytes())
         if 'formal_format' in inputs or 'current_raw' in inputs:
-            from ioscoverage.storage.android_formal_contract import resolve
+            from ioscoverage.storage.android_formal_contract import resolve,validate_evidence,validate_history
             from ioscoverage.storage.reports import CoverageReportStore
-            resolve(CoverageReportStore(self.root,None),inputs)
+            store = CoverageReportStore(self.root,None)
+            raw = resolve(store,inputs)
+            validate_evidence(store,cycle_directory,inputs,raw=raw)
+            validate_history(store,inputs)
             sync_result(cycle_directory)
         orchestration = dict(status="complete",coverage_engine="jacoco",current_build_id=summary["current_build_id"],cycle_id=summary["cycle_id"],
             orchestration_input_sha256=result_sha,cycle_input_set_sha256=result_sha,cumulative_summary=summary,completed_at=summary["completed_at"])

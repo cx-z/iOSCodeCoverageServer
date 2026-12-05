@@ -173,3 +173,12 @@ independent Java/OR remains; formal/replay remain zero Java. Paired helper sourc
 and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
+
+
+New formal `android-formal-evidence-delta/1` keeps materialized diff and complete
+source APIs. Direct report/file and cold MR snapshots validate its full logical
+proof over exact raw/fixed dependencies, without rerunning historical decisions.
+MR identity discovery adds no overlay/raw decode; the existing Future/two cold
+slots own validation, and hot/issued views stay frozen. Raw-complete provenance
+and missing-bound-dependency rejection retain their existing semantics. Validated
+reads add parsing/hash costs. See `docs/android_formal_evidence_storage.md`.

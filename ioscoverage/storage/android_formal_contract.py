@@ -8,15 +8,43 @@ from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTP
 FORMAT = 'android-formal-raw-reference/1'
 FIXED_FORMAT = 'android-formal-fixed-reference/1'
 from .android_fixed_contract import FIXED_OUTPUTS,is_fixed_output
+from .android_formal_evidence import FORMAT as DELTA_FORMAT,OUTPUT as DELTA_OUTPUT,LEGACY_OUTPUT
+
+
+def has_fixed_reference(inputs):
+    """Both fixed-reference generations retain the same exact raw/fixed edge."""
+    return inputs.get('formal_format') in (FIXED_FORMAT,DELTA_FORMAT)
+
+
+def _validate_descriptors(outputs):
+    """New physical descriptors have exact fields and JSON types; no coercion.
+
+    None is used only by the private staged inventory before publish constructs
+    descriptors. Published inventories first pass the existing physical validator.
+    """
+    for descriptor in outputs.values():
+        if descriptor is None:
+            continue
+        if (not isinstance(descriptor,dict) or set(descriptor) != {'size','sha256'}
+                or type(descriptor['size']) is not int or descriptor['size'] < 0
+                or not isinstance(descriptor['sha256'],str) or len(descriptor['sha256']) != 64
+                or any(c not in '0123456789abcdef' for c in descriptor['sha256'])):
+            raise ValueError('invalid Android formal physical descriptor')
 
 
 def validate_outputs(inputs, outputs):
     """Keep formal duties explicit while canonical raw lives only in independent."""
     current_inputs(inputs)
     validate_intermediates(inputs, outputs)
-    required = (RAW_OUTPUTS - {'line-evidence.json'}) | {
-        'commands.json','formal-line-evidence.json','cumulative-line-coverage.json'}
-    if inputs['formal_format'] == FIXED_FORMAT:
+    required = set(RAW_OUTPUTS - {'line-evidence.json'}) | {
+        'commands.json','cumulative-line-coverage.json'}
+    compact = inputs['formal_format'] == DELTA_FORMAT
+    if compact:
+        _validate_descriptors(outputs)
+    required.add(DELTA_OUTPUT if compact else LEGACY_OUTPUT)
+    if (LEGACY_OUTPUT if compact else DELTA_OUTPUT) in outputs:
+        raise ValueError('mixed Android formal evidence representations')
+    if has_fixed_reference(inputs):
         required -= FIXED_OUTPUTS
         if any(is_fixed_output(name) for name in outputs):
             raise ValueError('unexpected Android formal fixed-data mirror')
@@ -32,7 +60,7 @@ def current_inputs(inputs):
     """
     result = dict(inputs, independent=True, historical_evidence=[])
     if 'formal_format' in inputs or 'current_raw' in inputs:
-        if (inputs.get('formal_format') not in (FORMAT,FIXED_FORMAT) or 'current_raw' not in inputs
+        if (inputs.get('formal_format') not in (FORMAT,FIXED_FORMAT,DELTA_FORMAT) or 'current_raw' not in inputs
                 or inputs.get('independent_format') != INDEPENDENT_FORMAT
                 or inputs.get('independent') is not False):
             raise ValueError('unsupported Android formal raw reference')
@@ -58,6 +86,8 @@ def resolve(store, inputs, *, full=True):
             or ref['build_id'] != expected['build_id']
             or ref['input_set_sha256'] != identity(expected)):
         raise ValueError('Android formal raw ownership differs')
+    if inputs['formal_format'] == DELTA_FORMAT:
+        _validate_descriptors({key:ref[key] for key in ('completion','export')})
     cycle,build,sha = expected['cycle_id'],ref['build_id'],ref['input_set_sha256']
     if not store._is_uuid(cycle) or not store._is_uuid(build) or not store._is_sha256(sha):
         raise ValueError('invalid Android formal raw identity')
@@ -72,6 +102,8 @@ def resolve(store, inputs, *, full=True):
             or complete.get('status') != 'complete' or complete.get('cycle_input_set_sha256') != sha):
         raise ValueError('incomplete Android formal raw contract')
     outputs = complete['outputs']
+    if inputs['formal_format'] == DELTA_FORMAT:
+        _validate_descriptors(outputs)
     actual = store._load_json(directory/'inputs.json')
     if (actual != expected or file_identity(directory/'inputs.json') != outputs['inputs.json']
             or outputs['line-evidence.json'] != ref['export']):
@@ -86,7 +118,7 @@ def resolve(store, inputs, *, full=True):
         validate_snapshots(store._load_json(fixed_directory/'source-index.json'),fixed_outputs)
     elif file_identity(directory/'line-evidence.json') != ref['export']:
         raise ValueError('Android formal raw export changed')
-    if inputs['formal_format'] == FIXED_FORMAT:
+    if has_fixed_reference(inputs):
         # The physical completion already binds each role's SHA/size. Do not
         # duplicate thousands of descriptors inside formal inputs or follow paths
         # supplied by a caller. Only fixed sibling roles and digest snapshots exist.
@@ -116,3 +148,44 @@ def resolve(store, inputs, *, full=True):
         raise ValueError('Android formal raw completion changed during validation')
     return dict(directory=directory,inputs=actual,completion=complete,reference=ref,
                 fixed_directory=fixed_directory,fixed_outputs=fixed_outputs)
+
+
+def validate_evidence(store, directory, inputs, *, raw=None):
+    """Validate the new complete proof entry; legacy expanded duties stay intact.
+
+    Publication/recovery and offline cleanup also verify declared historical
+    dependencies with validate_history. Report reads consume frozen decisions,
+    rather than rerunning the history algorithm or selecting newer evidence.
+    """
+    if inputs.get('formal_format') == DELTA_FORMAT:
+        from .android_formal_evidence import load
+        load(store,directory,inputs,raw if raw is not None else resolve(store,inputs))
+
+
+def validate_history(store, inputs):
+    """Recheck exact historical completions/owners before dependent success.
+
+    This owns no cache. It is used at publication/recovery/offline proof boundaries;
+    online identity discovery must never call it.
+    """
+    if inputs.get('formal_format') != DELTA_FORMAT:
+        return
+    from .android_evidence import load,file_identity
+    seen = set()
+    for ref in inputs['historical_evidence']:
+        if (set(ref) != {'build_id','git_sha','input_sha','completion_sha'}
+                or not store._is_uuid(ref['build_id']) or ref['build_id'] in seen
+                or not store._is_sha256(ref['input_sha']) or not store._is_sha256(ref['completion_sha'])
+                or not isinstance(ref['git_sha'],str) or len(ref['git_sha']) != 40
+                or any(c not in '0123456789abcdef' for c in ref['git_sha'])):
+            raise ValueError('conflicting Android formal historical owner')
+        seen.add(ref['build_id'])
+        directory = store.analysis_root/'android-build'/inputs['cycle_id']/ref['build_id']/ref['input_sha']
+        completion = file_identity(directory/'complete.json')
+        if completion['sha256'] != ref['completion_sha']:
+            raise ValueError('Android formal historical completion differs')
+        historical = load(store,inputs['cycle_id'],dict(build_id=ref['build_id'],
+            input_set_sha256=ref['input_sha'],completion=completion))
+        if (historical['inputs']['git_sha'] != ref['git_sha']
+                or file_identity(directory/'complete.json') != completion):
+            raise ValueError('Android formal historical identity changed')

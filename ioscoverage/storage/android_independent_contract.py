@@ -43,7 +43,7 @@ def validate_outputs(inputs, outputs):
         raise ValueError('incomplete Android independent outputs')
     validate_intermediates(inputs, outputs)
     if inputs.get('independent_format') == FORMAT and any(
-            name in ('formal-line-evidence.json', 'cumulative-line-coverage.json')
+            name in ('formal-line-evidence.json', 'formal-evidence-delta.json', 'cumulative-line-coverage.json')
             or name.startswith('build-source-files/') for name in outputs):
         raise ValueError('unexpected Android independent presentation output')
     if 'fixed_storage' in inputs:

@@ -198,3 +198,12 @@ independent Java/OR remains; formal/replay remain zero Java. Paired helper sourc
 and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
+
+
+New formal `android-formal-evidence-delta/1` replaces only expanded whole-Build
+formal persistence. `android_formal_evidence.encode` compares the original
+history result against exact raw plus ordered attempts, including failed prefixes;
+it restores state/successful sources without changing counters or source details.
+The real codec/contract/analyzer sources enter producer identity. Publication,
+replay and recovery validate the full logical proof and exact raw/history closure.
+Contract and compatible rollback: `docs/android_formal_evidence_storage.md`.
