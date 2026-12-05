@@ -314,7 +314,7 @@ class MergeRequestCoverageResolver:
         independent = self.report_store.get_mr_evidence_references(cycle_id, report)
         # Keep all Android discovery inputs in the key; selection and its full
         # hashes belong to the cold owner below, including concurrent callers.
-        identity = {"version": "mr-lines/20", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
+        identity = {"version": "mr-lines/21", "scope": scope, "cycle_id": cycle_id, "diff": page_diff,
                     "generation": report["generation"], "build_id": report["current_build_id"],
                     "orchestration": report["orchestration_input_sha256"], "inputs": report["cycle_input_set_sha256"],
                     "independent_evidence": independent}

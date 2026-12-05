@@ -146,6 +146,9 @@ class MergeRequestPresentation:
                     raise ValueError("published evidence ownership")
                 prepared.append({"build": build, "source": lambda path, sha=build["git_sha"]: self.repository.source(sha, path),
                     "evidence_identity": published.get('evidence_identity'),
+                    "compiled_exclusions": published.get('compiled_exclusions',{}),
+                    "source_bindings": published.get('source_bindings',{}),
+                    "current_bindings": current_bindings,
                     "published": {detail["file"]["repo_relative_path"]: {
                         line["new_line_number"]: line for line in detail["lines"]}
                         for detail in published["details"].values()},
@@ -286,6 +289,15 @@ class MergeRequestPresentation:
                 source_root_id=line['source_root_id'],historical_line=line['line']))
         if "published" in entry:
             line = entry["published"].get(path, {}).get(entry["mapping"][number])
+            # Compiler exclusions belong to the exact current source and owner,
+            # not to unchanged historical text or a previous gray presentation.
+            reason = entry.get('compiled_exclusions',{}).get((path,entry['mapping'][number]))
+            binding = entry.get('source_bindings',{}).get(path)
+            raw = (line or {}).get('instruction_evidence') or {}
+            if (reason and entry['build']['git_sha'] == entry['target_sha'] and entry.get('exact_source')
+                    and binding is not None and binding == entry.get('current_bindings',{}).get(entry.get('current_path',path))
+                    and raw.get('covered',0) + raw.get('missed',0) == 0):
+                return dict(state='not_measurable',reason=reason,compiled_non_measurable=True)
             if line and line.get('coverage_engine') == 'jacoco':
                 raw = line.get('instruction_evidence') or {}
                 if line['state'] == 'covered' and raw.get('covered',0) > 0 and raw.get('missed') == 0 and entry.get('evidence_identity'):

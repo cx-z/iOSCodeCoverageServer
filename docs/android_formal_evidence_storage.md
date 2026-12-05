@@ -114,7 +114,10 @@ Bound raw/fixed loss rejects a newly validated formal read even when materialize
 details exist. Absence of online candidate discovery may still use formal fallback
 when that exact physical dependency is intact. MR raw-complete greens retain the
 actual independent input and full raw SHA; inherited-only greens remain separate.
-The existing compiler-gray fallback limitations are unchanged.
+Compiler-gray fallback uses the formal completion's classification sidecar bound
+to the resolved fixed source inventory. It requires a current Build, exact full
+source and matching main ownership; measured instructions veto exclusions.
+This is read-time projection only, with no change to this persisted evidence format.
 
 An encode/decode/write/fsync/completion/rename/orchestration failure retains the
 previous success and accepted inputs. Existing failure staging/recovery rules

@@ -37,7 +37,9 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
             'source-index.json':dict(roots=[dict(kind='main',source_root_id='main')],files=[
                 dict(path='Model.java',source_root_id='main',module_id=':app',sha256=sha)]),
             'class-index.json':dict(classes=[]),'build-chain.json':{},
-            'source-classification.json':dict(schema_version=1,policy=POLICY,files=[])}
+            'source-classification.json':dict(schema_version=1,policy=POLICY,files=[dict(
+                source_root_id='main',path='Model.java',module_id=':app',source_sha256=sha,
+                lines={'1':'compiler_proven_declaration'})])}
         for name,value in outputs.items():write(staged/name,value)
         (staged/'engine').mkdir()
         (staged/'engine/method-structure.tsv').write_bytes(b'fixture')
@@ -65,7 +67,7 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
             write(stage/OUTPUT,encode(inputs,raw_rows,raw_rows))
         else:
             write(stage/'formal-line-evidence.json',dict(lines=[]))
-        for name in ('class-index.json','build-chain.json','source-classification.json'):
+        for name in ('source-index.json','class-index.json','build-chain.json','source-classification.json'):
             shutil.copyfile(raw/name,stage/name)
         (stage/'engine').mkdir()
         shutil.copyfile(raw/'engine/class-metadata.tsv',stage/'engine/class-metadata.tsv')
@@ -89,6 +91,8 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
             get_mr_report_snapshot=store.get_mr_report_snapshot,get_mr_evidence_references=lambda *a:[],
             get_mr_evidence=lambda *a:[dict(build_id=build,payload=None,error='evidence_unavailable')])
         rows = f.resolve_file('731')
+        self.assertEqual(rows[1]['state'],'not_measurable')
+        self.assertEqual(rows[1]['reason'],'compiler_proven_declaration')
         self.assertEqual((rows[2]['state'],rows[3]['state']),('covered','uncovered'))
         self.assertEqual(rows[2]['evidence']['input_set_sha256'],raw.name)
         self.assertEqual(rows[2]['evidence']['export_sha256'],file_identity(raw/'line-evidence.json')['sha256'])

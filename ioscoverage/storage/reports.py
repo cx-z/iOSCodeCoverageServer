@@ -416,9 +416,17 @@ class CoverageReportStore:
                         raise ValueError('Android formal overlay lacks its versioned contract')
                     evidence_identity = dict(input_set_sha256=cycle_input_sha,
                         export_sha256=completion['outputs']['line-evidence.json']['sha256'])
-                result['android_evidence'] = dict(
-                    source_bindings=main_source_bindings(self._load_json(fixed_directory / 'source-index.json')),
-                    evidence_identity=evidence_identity)
+                index = self._load_json(fixed_directory / 'source-index.json')
+                bindings = main_source_bindings(index)
+                compiled = {}
+                if 'source-classification.json' in completion['outputs']:
+                    from ioscoverage.analysis.android.source_classification import verified_lines
+                    for (root,path,number),reason in verified_lines(
+                            self._load_json(cycle_dir/'source-classification.json'),index,allow_legacy=True).items():
+                        if path in bindings and bindings[path]['source_root_id'] == root:
+                            compiled[path,number] = reason
+                result['android_evidence'] = dict(source_bindings=bindings,
+                    compiled_exclusions=compiled,evidence_identity=evidence_identity)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 raise CoverageReportError('report_result_invalid', 'Android report evidence is invalid') from error
         return result

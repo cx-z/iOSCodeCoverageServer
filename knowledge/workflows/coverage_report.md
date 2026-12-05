@@ -100,7 +100,7 @@ The offline independent cleaner invokes fresh selection, original-input binding
 and full candidate/keeper validation independently. No online cache or issued
 presentation can authorize deletion. Formal history identities are not rewritten.
 
-`android-independent-raw/1` supplies the same canonical raw, ownership, classification and actual `completed_at` to MR projection without materializing independent full-source/diff/formal copies. Formal reports and their full-source API remain complete. Full evidence SHA semantics, `mr-lines/20`, Future/cache ownership, retry and issued snapshot immutability are unchanged. See `docs/android_independent_storage.md`.
+`android-independent-raw/1` supplies the same canonical raw, ownership, classification and actual `completed_at` to MR projection without materializing independent full-source/diff/formal copies. Formal reports and their full-source API remain complete. Full evidence SHA semantics, Future/cache ownership, retry and issued snapshot immutability are unchanged. See `docs/android_independent_storage.md`.
 
 New formal raw-reference readers verify external raw plus formal-local fixed data,
 without running full independent/selection scans outside the cold owner. Damage
@@ -108,12 +108,14 @@ to independent-only fixed copies may use formal fallback; loss/corruption of the
 bound external completion/input/raw rejects the formal result. Published markers
 are never repaired in place. Contract and recovery: `docs/android_independent_storage.md`.
 
-Android formal fallback preserves raw-complete greens and measured reds, but
-compiler-only gray still requires validated selected-current independent
-classification and exact source. The formal snapshot does not project that
-sidecar: if all current independent evidence is unavailable, those rows may
-conservatively become unknown. This pre-existing rule is unchanged by external
-formal raw references; missing bound external raw instead rejects the formal read.
+Android formal fallback preserves raw-complete greens, measured reds and compiler
+gray from the completion-bound formal classification sidecar. `verified_lines`
+rebinds it to the exact fixed source index and unique main root/module ownership;
+only the current Build with identical complete source bytes may use it, and
+measured instructions veto gray. Legacy v1 exclusions remain ignored. Missing
+bound external raw/fixed data still rejects the formal read. The MR snapshot
+behavior uses `mr-lines/21`, retaining the existing Future/two-slot cold owner,
+retry and frozen issued views; no persisted analysis format changes.
 
 Formal generation parses completion-verified Android canonical raw with the same
 capacity as independent evidence loading. The 128 MiB ordinary report-metadata
@@ -145,7 +147,7 @@ on every read; discovery is never an offline proof. Missing/corrupt bound fixed
 data rejects those validated reads even when materialized full-source details
 exist, without rewriting already issued MR contents. Unavailable online independent
 candidate discovery still permits formal fallback when that physical dependency
-is intact. Raw export/provenance, compiled-gray limitations and issued snapshots
+is intact. Raw export/provenance, exact-source classification gates and issued snapshots
 retain their existing meanings. Legacy raw-reference formal keeps local fixed
 copies. See `docs/android_formal_fixed_storage.md`.
 

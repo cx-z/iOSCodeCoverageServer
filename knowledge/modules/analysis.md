@@ -131,6 +131,13 @@ consumed by the formal source-correspondence parser.
 `storage/android_evidence.py` reads completed independent full-line evidence for
 the existing MR projector. Only raw complete same-Build lines qualify there;
 formal inherited counters never replace raw historical full hits. The projector
+also consumes formal-bound compiler exclusions when independent candidates are
+unavailable. Only the exact current Build, complete unchanged source bytes and
+matching main root/module binding can restore `not_measurable`; measured raw
+instructions veto that exclusion. Historical/mapped gray states are not inherited.
+This preserves the existing positive-hit and partial-red rules. MR presentation
+identity versions this behavior; classification loading stays in the cold snapshot
+owner and issued views remain frozen. The projector
 maps each source directly to current fixed Git, retains uniqueness/rename vetoes,
 and checks variant/application/process/scope and known root/module bindings.
 Build consumers use the parsed `manifest` returned by `CoverageStore.get_build`;

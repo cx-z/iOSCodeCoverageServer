@@ -66,7 +66,7 @@ outputs. Unknown added outputs must match too. A missing new-contract duty is a
 retryable evidence failure, rather than a permanent legacy incompatibility.
 
 Selection stays inside the resolver's existing eight-entry cache, Future sharing
-and two cold slots, with `mr-lines/20` discovery identity and 15-second degraded
+and two cold slots, with `mr-lines/21` discovery identity and 15-second degraded
 retry. Issued snapshots stay immutable. Offline apply independently verifies exact
 inputs, dependency closure and full candidate/keeper trees, including the keeper
 again after candidate isolation. See [cleanup](android_independent_cleanup.md).
@@ -147,17 +147,16 @@ New fallback provenance names the actual independent raw input/export identity,
 while the report reference still names the formal derivation input. Legacy formal
 fallback retains its original local raw/formal input identity. Both preserve the
 existing API and extension schema, full export SHA and selected Build/Git owner.
-Inherited-only formal greens never become raw complete MR hits. The existing
-compiler-gray fallback boundary is unchanged: compiler-only non-measurable rows
-require validated classification from the selected current independent Build and
-exact source. When all such independent evidence is unavailable but formal/raw
-remain valid, raw-complete greens and measured reds can fall back; compiler-only
-gray may conservatively become unknown. Formal snapshots do not project the
-classification sidecar into MR fallback. Syntactic exclusions remain available.
-This is separate from a missing external raw dependency, which rejects the formal
-read. No change to
-`mr-lines/20`, eight snapshots, Future merging, two cold slots or 15-second retry
-is introduced; online view reuse cannot authorize offline deletion.
+Inherited-only formal greens never become raw complete MR hits. Formal snapshots
+also expose compiler exclusions from their completion-bound classification
+sidecar, verified against the resolved fixed source index. A current Build,
+identical complete source bytes and matching unique main root/module ownership
+are required; measured instructions veto gray. This retains compiler-gray fallback
+when independent candidates are unavailable, without inheriting old gray states.
+Legacy v1 classification remains ignored. Missing bound raw/fixed dependencies
+still reject the formal read. `mr-lines/21` versions the display behavior; eight
+snapshots, Future merging, two cold slots and the 15-second retry remain unchanged.
+Online view reuse cannot authorize offline deletion.
 
 All surviving formal results (including Cycle-only recovery), orchestration
 references, historical sources and failed attempts protect their exact raw

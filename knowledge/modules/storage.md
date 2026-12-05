@@ -50,6 +50,11 @@ projection for both independent evidence and formal MR snapshots. `reports.py`
 retains the already verified completion descriptors when reading the formal
 result, so fallback source bindings and raw export SHA remain available without
 depending on a second independent completion or repeating the output hash pass.
+Its internal MR snapshot also carries `compiled_exclusions` from the formal
+completion's source-classification sidecar, rebound through `verified_lines` to
+the exact fixed source index and unique main root/module ownership. Legacy v1
+classification remains ignored. This is a read-time projection, not a new
+persisted format or a relaxation of missing bound-dependency validation.
 
 `schema_v5.py` transactionally rebuilds platform-sensitive tables while preserving old fields, indexes and triggers; Android Mach-O fields are NULL. `project_platforms` pins historical project identity. Schema initialization migrates the database supplied to CoverageStore; tests must only supply isolated paths. `android_contract.py` owns schema 2 envelopes and pending identity matching; `android_bundle.py` owns bounded artifact/source/compiler/archive binding, using focused binary XML/class/DEX readers. `android_exec.py` checks execution framing without Java. Deep probe semantics use the installed same-Build T10 helper before formal publication. Old iOS canonical JSON is unchanged. Exact production archive fields and trusted-packaging limits: `docs/android_protocol.md`.
 
