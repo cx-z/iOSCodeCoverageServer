@@ -126,3 +126,15 @@ SHA supplements the full physical raw/export/completion bindings. Formal-only
 fields stay outside independent derivation; real producer sources are not disguised.
 Publication/recovery and offline proof retain exact raw/history/fixed closure.
 Contract: `docs/android_formal_evidence_storage.md`.
+
+
+`android-formal-evidence-delta/2` stores only `resolution` in each ordered history
+attempt; its current class/method are recovered from the corresponding missed
+contributor position in the exactly bound current raw. Successful proof members
+and rejection policy/reason remain intact. Delta/1 retains its original explicit
+identity shape; mixed versions/roles reject. Complete schema-1 logical proof,
+physical raw/fixed/history closure, publication durability, cold Future/two slots,
+frozen hot/issued views and offline A07 revalidation keep their existing owners.
+Real codec/contract source identities can require fresh independent/fixed objects;
+no old result is rewritten or collected. Contract and compatible producer rollback:
+`docs/android_formal_evidence_storage.md#positional-contributor-identity-delta2`.

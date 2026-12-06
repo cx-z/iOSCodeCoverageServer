@@ -64,3 +64,8 @@ class AndroidFormalDeltaSharedTests(shared.AndroidGraphReuseTests):
         """Keep real graph reuse and publish formal under the new strict format."""
         super().setUp()
         self.publisher.formal_format = FORMAT
+
+
+class AndroidFormalDeltaV1CompatibilityTests(AndroidFormalDeltaTests):
+    """Retain delta/1 duties and complete read/recovery/cleanup validation."""
+    from ioscoverage.storage.android_formal_evidence import LEGACY_FORMAT as formal_format

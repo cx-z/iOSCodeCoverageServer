@@ -8,12 +8,12 @@ from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTP
 FORMAT = 'android-formal-raw-reference/1'
 FIXED_FORMAT = 'android-formal-fixed-reference/1'
 from .android_fixed_contract import FIXED_OUTPUTS,is_fixed_output
-from .android_formal_evidence import FORMAT as DELTA_FORMAT,OUTPUT as DELTA_OUTPUT,LEGACY_OUTPUT
+from .android_formal_evidence import FORMAT as DELTA_FORMAT,FORMATS as DELTA_FORMATS,OUTPUT as DELTA_OUTPUT,LEGACY_OUTPUT
 
 
 def has_fixed_reference(inputs):
     """Both fixed-reference generations retain the same exact raw/fixed edge."""
-    return inputs.get('formal_format') in (FIXED_FORMAT,DELTA_FORMAT)
+    return inputs.get('formal_format') in (FIXED_FORMAT,*DELTA_FORMATS)
 
 
 def _validate_descriptors(outputs):
@@ -38,7 +38,7 @@ def validate_outputs(inputs, outputs):
     validate_intermediates(inputs, outputs)
     required = set(RAW_OUTPUTS - {'line-evidence.json'}) | {
         'commands.json','cumulative-line-coverage.json'}
-    compact = inputs['formal_format'] == DELTA_FORMAT
+    compact = inputs['formal_format'] in DELTA_FORMATS
     if compact:
         _validate_descriptors(outputs)
     required.add(DELTA_OUTPUT if compact else LEGACY_OUTPUT)
@@ -60,7 +60,7 @@ def current_inputs(inputs):
     """
     result = dict(inputs, independent=True, historical_evidence=[])
     if 'formal_format' in inputs or 'current_raw' in inputs:
-        if (inputs.get('formal_format') not in (FORMAT,FIXED_FORMAT,DELTA_FORMAT) or 'current_raw' not in inputs
+        if (inputs.get('formal_format') not in (FORMAT,FIXED_FORMAT,*DELTA_FORMATS) or 'current_raw' not in inputs
                 or inputs.get('independent_format') != INDEPENDENT_FORMAT
                 or inputs.get('independent') is not False):
             raise ValueError('unsupported Android formal raw reference')
@@ -86,7 +86,7 @@ def resolve(store, inputs, *, full=True):
             or ref['build_id'] != expected['build_id']
             or ref['input_set_sha256'] != identity(expected)):
         raise ValueError('Android formal raw ownership differs')
-    if inputs['formal_format'] == DELTA_FORMAT:
+    if inputs['formal_format'] in DELTA_FORMATS:
         _validate_descriptors({key:ref[key] for key in ('completion','export')})
     cycle,build,sha = expected['cycle_id'],ref['build_id'],ref['input_set_sha256']
     if not store._is_uuid(cycle) or not store._is_uuid(build) or not store._is_sha256(sha):
@@ -102,7 +102,7 @@ def resolve(store, inputs, *, full=True):
             or complete.get('status') != 'complete' or complete.get('cycle_input_set_sha256') != sha):
         raise ValueError('incomplete Android formal raw contract')
     outputs = complete['outputs']
-    if inputs['formal_format'] == DELTA_FORMAT:
+    if inputs['formal_format'] in DELTA_FORMATS:
         _validate_descriptors(outputs)
     actual = store._load_json(directory/'inputs.json')
     if (actual != expected or file_identity(directory/'inputs.json') != outputs['inputs.json']
@@ -157,7 +157,7 @@ def validate_evidence(store, directory, inputs, *, raw=None):
     dependencies with validate_history. Report reads consume frozen decisions,
     rather than rerunning the history algorithm or selecting newer evidence.
     """
-    if inputs.get('formal_format') == DELTA_FORMAT:
+    if inputs.get('formal_format') in DELTA_FORMATS:
         from .android_formal_evidence import load
         load(store,directory,inputs,raw if raw is not None else resolve(store,inputs))
 
@@ -168,7 +168,7 @@ def validate_history(store, inputs):
     This owns no cache. It is used at publication/recovery/offline proof boundaries;
     online identity discovery must never call it.
     """
-    if inputs.get('formal_format') != DELTA_FORMAT:
+    if inputs.get('formal_format') not in DELTA_FORMATS:
         return
     from .android_evidence import load,file_identity
     seen = set()

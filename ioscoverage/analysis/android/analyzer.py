@@ -233,8 +233,8 @@ class AndroidCycleAnalyzer:
                 from .history import inherit
                 formal_evidence = inherit(bundle,evidence,raw['fixed_directory']/'engine/method-structure.tsv',historical,
                     (raw['fixed_directory']/'engine/class-metadata.tsv').read_text(),chain['instrumentation_exclusions'],repository,manifest['git_sha']) if historical else evidence
-                from ioscoverage.storage.android_formal_evidence import encode,OUTPUT
-                write(staging/OUTPUT,encode(inputs,evidence,formal_evidence))
+                from ioscoverage.storage.android_formal_evidence import write as write_evidence,OUTPUT
+                write_evidence(staging/OUTPUT,inputs,evidence,formal_evidence)
                 lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
                 summary.update(lines=counts,per_file=per_file,
                     changed_line_coverage_percent=(100*counts['covered']/counts['measurable'] if counts['measurable'] else None),

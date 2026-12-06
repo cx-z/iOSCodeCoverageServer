@@ -8,12 +8,15 @@ state and historical_evidence. It is not a general JSON patch format.
 
 import hashlib
 import json
+import os
 import re
 
 from ioscoverage.analysis.android.publication import encoded,identity
 
 
-FORMAT = 'android-formal-evidence-delta/1'
+LEGACY_FORMAT = 'android-formal-evidence-delta/1'
+FORMAT = 'android-formal-evidence-delta/2'
+FORMATS = (LEGACY_FORMAT,FORMAT)
 OUTPUT = 'formal-evidence-delta.json'
 LEGACY_OUTPUT = 'formal-line-evidence.json'
 _HISTORY = {'historical_evidence','history_resolutions'}
@@ -85,6 +88,25 @@ def _inherited(row, attempts, inputs):
     return result
 
 
+def _restore_attempts(row, attempts):
+    """Bind v2 attempts to the missed-contributor prefix by position, never name.
+
+    Repeated identities remain distinct positions. Empty/extra/incomplete prefixes
+    and attempts after rejection are rejected by the unchanged inheritance gate.
+    No explicit contributor index or identity lookup is needed.
+    """
+    missed = [c for c in row['contributors'] if c['missed'] != 0]
+    if not isinstance(attempts,list) or len(attempts) > len(missed):
+        raise ValueError('invalid Android formal compact attempts')
+    restored = []
+    for contributor,attempt in zip(missed,attempts):
+        if not isinstance(attempt,dict) or set(attempt) != {'resolution'}:
+            raise ValueError('invalid Android formal compact attempt fields')
+        restored.append(dict(class_name=contributor['class_name'],method=contributor['method'],
+                             resolution=attempt['resolution']))
+    return restored
+
+
 def _logical(rows):
     """Hash old schema-1 canonical UTF-8 JSON plus LF, one row at a time.
 
@@ -107,26 +129,81 @@ def _logical(rows):
     return dict(size=size,sha256=digest.hexdigest())
 
 
-def encode(inputs, raw, formal):
-    """Accept only the proven transformation, comparing every field and type."""
-    if inputs.get('formal_format') != FORMAT or not isinstance(raw,list) or not isinstance(formal,list):
+def _check_lines(inputs, raw, formal):
+    """Check the complete line inventory before encoding any staged bytes."""
+    if inputs.get('formal_format') not in FORMATS or not isinstance(raw,list) or not isinstance(formal,list):
         raise ValueError('unsupported Android formal overlay')
     _coordinates(raw)
     if len(raw) != len(formal):
         raise ValueError('Android formal line inventory differs')
-    changes = []
+
+
+def _changes(inputs, raw, formal):
+    """Validate each complete row before yielding its original ordered attempts.
+
+    Inputs belong to this invocation. Nothing is mutated or retained across rows;
+    even the compact attempt wrappers are unnecessary on the production writer.
+    """
     for index,(before,after) in enumerate(zip(raw,formal)):
         restored = before
         if isinstance(after,dict) and 'history_resolutions' in after:
             attempts = after['history_resolutions']
             restored = _inherited(before,attempts,inputs)
-            changes.append(dict(raw_line=index,history_resolutions=attempts))
         # Python equality alone equates booleans/integers/floats. Canonical bytes
         # preserve JSON value types as well as all fields and list ordering.
         if encoded(restored) != encoded(after):
             raise ValueError('unsupported Android formal raw difference')
-    return dict(schema_version=1,format=FORMAT,input_set_sha256=identity(inputs),
+        if 'history_resolutions' in restored:
+            yield index,attempts
+
+
+def encode(inputs, raw, formal):
+    """Materialize a document for audit callers; production uses streamed write."""
+    _check_lines(inputs,raw,formal)
+    changes = []
+    for index,attempts in _changes(inputs,raw,formal):
+        stored = ([dict(resolution=a['resolution']) for a in attempts]
+                  if inputs['formal_format'] == FORMAT else attempts)
+        changes.append(dict(raw_line=index,history_resolutions=stored))
+    return dict(schema_version=1,format=inputs['formal_format'],input_set_sha256=identity(inputs),
         line_count=len(raw),changes=changes,logical=_logical(formal))
+
+
+def write(path, inputs, raw, formal):
+    """Write identical canonical bytes exclusively in private staging, then fsync.
+
+    The caller publishes only after this returns and dependencies are reverified.
+    Failure may leave partial private evidence, never a completion or publication.
+    Apart from the existing coordinate-uniqueness set, comparison holds one row
+    and serialization one resolution, not a complete changes list, compact
+    attempt array or full plaintext buffer.
+    """
+    _check_lines(inputs,raw,formal)
+    with path.open('xb') as output:
+        output.write(b'{"changes":[')
+        first = True
+        for index,attempts in _changes(inputs,raw,formal):
+            if not first:
+                output.write(b',')
+            first = False
+            output.write(b'{"history_resolutions":[')
+            for position,attempt in enumerate(attempts):
+                if position:
+                    output.write(b',')
+                if inputs['formal_format'] == FORMAT:
+                    output.write(b'{"resolution":')
+                    output.write(encoded(attempt['resolution']))
+                    output.write(b'}')
+                else:
+                    output.write(encoded(attempt))
+            output.write(b'],"raw_line":'+encoded(index)+b'}')
+        metadata = dict(format=inputs['formal_format'],input_set_sha256=identity(inputs),
+            line_count=len(raw),logical=_logical(formal),schema_version=1)
+        # Sorted canonical keys put changes first. The remaining object suffix
+        # uses the same encoder as audit encode and includes the sole final LF.
+        output.write(b'],'+encoded(metadata)[1:]+b'\n')
+        output.flush()
+        os.fsync(output.fileno())
 
 
 def _rows(document, inputs, raw):
@@ -134,7 +211,7 @@ def _rows(document, inputs, raw):
     if (not isinstance(document,dict) or set(document) != {'schema_version','format',
             'input_set_sha256','line_count','changes','logical'}
             or type(document['schema_version']) is not int or document['schema_version'] != 1
-            or document['format'] != FORMAT or inputs.get('formal_format') != FORMAT
+            or document['format'] != inputs.get('formal_format') or inputs.get('formal_format') not in FORMATS
             or document['input_set_sha256'] != identity(inputs)
             or type(document['line_count']) is not int or document['line_count'] != len(raw)
             or not isinstance(document['changes'],list)):
@@ -151,7 +228,10 @@ def _rows(document, inputs, raw):
                     or not previous < pending['raw_line'] < len(raw)):
                 raise ValueError('invalid Android formal raw line index')
             if pending['raw_line'] == index:
-                row = _inherited(row,pending['history_resolutions'],inputs)
+                attempts = pending['history_resolutions']
+                if inputs['formal_format'] == FORMAT:
+                    attempts = _restore_attempts(row,attempts)
+                row = _inherited(row,attempts,inputs)
                 previous = index
                 pending = next(changes,end)
         yield row

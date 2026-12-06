@@ -136,3 +136,24 @@ array order; it never replaces physical raw/completion identity. The formal
 contract requires its new complete proof and rejects expanded/overlay mixtures.
 Report/file and cold MR snapshots validate it; discovery/hot views retain their
 existing ownership. See `docs/android_formal_evidence_storage.md`.
+
+
+`android-formal-evidence-delta/2` stores only `resolution` in each ordered history
+attempt; its current class/method are recovered from the corresponding missed
+contributor position in the exactly bound current raw. Successful proof members
+and rejection policy/reason remain intact. Delta/1 retains its original explicit
+identity shape; mixed versions/roles reject. Complete schema-1 logical proof,
+physical raw/fixed/history closure, publication durability, cold Future/two slots,
+frozen hot/issued views and offline A07 revalidation keep their existing owners.
+Real codec/contract source identities can require fresh independent/fixed objects;
+no old result is rewritten or collected. Contract and compatible producer rollback:
+`docs/android_formal_evidence_storage.md#positional-contributor-identity-delta2`.
+
+`android_formal_evidence.write` is the production streaming writer; `encode`
+remains an explicit materializing audit API. The writer validates one complete
+row before emitting its changes, writes resolutions without compact wrappers,
+then appends canonical metadata/LF, flushes and fsyncs. The coordinate uniqueness
+set still scales with raw line count. A partial private file cannot authorize
+publication. `android_formal_contract.validate_history` dispatches both supported
+delta versions and rechecks every declared history completion/owner/full closure,
+including dependencies without a positive proof, before recovery/replay success.

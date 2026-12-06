@@ -100,3 +100,45 @@ class AndroidFormalEvidenceTests(unittest.TestCase):
             elif change=='empty':rows[0]['history_resolutions']=[]
             else:self.raw[0]['state']='covered'
             with self.subTest(change=change),self.assertRaises(ValueError):codec.encode(self.inputs,self.raw,rows)
+
+    def test_v1_v2_same_bound_facts_and_strict_mixed_attempt_shapes(self):
+        """Both explicit codecs restore identical bytes without accepting mixed roles."""
+        old = dict(self.inputs,formal_format=codec.LEGACY_FORMAT)
+        v1 = codec.encode(old,self.raw,self.formal)
+        v2 = codec.encode(self.inputs,self.raw,self.formal)
+        self.assertEqual(v1['logical'],v2['logical'])
+        self.assertEqual(encoded(codec.decode(v1,old,self.raw)),
+                         encoded(codec.decode(v2,self.inputs,self.raw)))
+        for change in v2['changes']:
+            self.assertTrue(all(set(a)=={'resolution'} for a in change['history_resolutions']))
+        for document,inputs,other in ((v1,old,v2),(v2,self.inputs,v1)):
+            bad = dict(document,changes=other['changes'])
+            with self.assertRaises(ValueError):codec.validate(bad,inputs,self.raw)
+            with self.assertRaises(ValueError):codec.validate(document,
+                dict(inputs,formal_format=other['format']),self.raw)
+
+    def test_positional_prefix_with_repeated_identity_and_skipped_hit(self):
+        """Duplicate names and zero-missed contributors cannot select a different slot."""
+        raw = copy.deepcopy(self.raw[:1])
+        first = raw[0]['contributors'][0]
+        second = dict(first,original_line=7,class_id='different')
+        raw[0]['contributors'] = [dict(first,missed=0),first,second]
+        proof = copy.deepcopy(self.formal[0]['history_resolutions'][0])
+        rejection = dict(class_name=first['class_name'],method=first['method'],
+            resolution=dict(policy=self.inputs['history_policy'],reason='no_applicable_compiler_proof'))
+        for attempts in ([rejection],[proof,rejection],[proof,proof]):
+            after = copy.deepcopy(raw)
+            after[0]['history_resolutions'] = attempts
+            if attempts[-1] is proof:
+                after[0].update(state='covered',historical_evidence=[a['resolution'] for a in attempts])
+            doc = codec.encode(self.inputs,raw,after)
+            self.assertEqual(encoded(codec.decode(doc,self.inputs,raw)['lines']),encoded(after))
+            for malformed in ([],doc['changes'][0]['history_resolutions']+[dict(resolution=rejection['resolution'])],
+                              [dict(resolution=1)], [dict(resolution=None)],
+                              [dict(resolution=rejection['resolution'],contributor=0)]):
+                bad = copy.deepcopy(doc);bad['changes'][0]['history_resolutions']=malformed
+                with self.assertRaises(ValueError):codec.validate(bad,self.inputs,raw)
+        no_missed = [dict(raw[0],contributors=[dict(first,missed=0)])]
+        self.assertEqual(codec.decode(codec.encode(self.inputs,no_missed,no_missed),self.inputs,no_missed)['lines'],no_missed)
+        after = copy.deepcopy(no_missed);after[0]['history_resolutions']=[rejection]
+        with self.assertRaises(ValueError):codec.encode(self.inputs,no_missed,after)

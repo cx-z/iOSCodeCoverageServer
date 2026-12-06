@@ -208,9 +208,28 @@ offline dependency protection retain their existing owners. See
 
 
 New formal `android-formal-evidence-delta/1` replaces only expanded whole-Build
-formal persistence. `android_formal_evidence.encode` compares the original
+formal persistence. `android_formal_evidence.write` compares the original
 history result against exact raw plus ordered attempts, including failed prefixes;
 it restores state/successful sources without changing counters or source details.
 The real codec/contract/analyzer sources enter producer identity. Publication,
 replay and recovery validate the full logical proof and exact raw/history closure.
 Contract and compatible rollback: `docs/android_formal_evidence_storage.md`.
+
+
+`android-formal-evidence-delta/2` stores only `resolution` in each ordered history
+attempt; its current class/method are recovered from the corresponding missed
+contributor position in the exactly bound current raw. Successful proof members
+and rejection policy/reason remain intact. Delta/1 retains its original explicit
+identity shape; mixed versions/roles reject. Complete schema-1 logical proof,
+physical raw/fixed/history closure, publication durability, cold Future/two slots,
+frozen hot/issued views and offline A07 revalidation keep their existing owners.
+Real codec/contract source identities can require fresh independent/fixed objects;
+no old result is rewritten or collected. Contract and compatible producer rollback:
+`docs/android_formal_evidence_storage.md#positional-contributor-identity-delta2`.
+
+The formal producer streams validated rows/resolutions to an exclusive private
+file through `android_formal_evidence.write`, without accumulating compact
+changes/attempt wrappers. It retains canonical bytes, logical proof, flush/fsync
+and existing publication gates. Audit `encode` remains materializing. Both
+delta/1 and delta/2 revalidate every declared historical completion, owner and
+full independent/fixed dependency before publication, replay or recovery success.

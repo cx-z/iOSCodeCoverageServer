@@ -251,6 +251,10 @@ class AndroidStructureStorageTests(unittest.TestCase):
         """Exercise production publication; substitute only archive/tool/diff boundaries."""
         self._assert_analyzer_publication_and_replay()
 
+    def test_stream_failure_preserves_success_and_recovers_without_java(self):
+        """Fail fsync in the real streamed producer, retaining the prior publication."""
+        self._assert_analyzer_publication_and_replay(formal_stream_failure=True)
+
     def test_formal_reuses_raw_larger_than_report_metadata_limit(self):
         """Large completed raw supports formal publication, recovery and replay."""
         from ioscoverage.storage.reports import MAX_REPORT_JSON_BYTES
@@ -263,8 +267,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 with self.subTest(name=name,damage=damage):
                     self._assert_analyzer_publication_and_replay(damaged=(name,damage))
 
-    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None):
-        """Run the same publication flow with ordinary or oversized canonical raw."""
+    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False):
+        """Run publication/recovery with ordinary, oversized or failed-stream evidence."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
         from ioscoverage.analysis.single_build.analyzer import AnalysisConfiguration
@@ -363,7 +367,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
                     CoverageReportStore(self.root/'analysis',None)._load_json(raw_path)
                 self.assertEqual(bounded.exception.code,'report_file_too_large')
             self.assertTrue(analyzer._analyze(snapshot,independent=True).idempotent_replay)
-            with patch.object(analyzer,'_finish',side_effect=OSError('post Cycle publication interruption')):
+            with patch.object(analyzer,'_finish',side_effect=OSError('post Cycle publication interruption')), \
+                    patch('ioscoverage.storage.android_formal_evidence.encode',side_effect=AssertionError('production materialized overlay')):
                 with self.assertRaises(CycleAnalysisOrchestrationError) as interrupted:
                     analyzer._analyze(snapshot)
             self.assertIsInstance(interrupted.exception.__cause__,OSError)
@@ -419,6 +424,23 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(failed.exception.code, 'current_build_not_found')
             self.assertIn('--skip-method-structure',invoked.call_args.args[2])
             self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
+            if formal_stream_failure:
+                from ioscoverage.storage import android_formal_evidence as codec
+                stream_write = codec.write
+                def fail_stream(*args):
+                    """Inject only the overlay fsync, after unrelated files are durable."""
+                    with patch.object(codec.os,'fsync',side_effect=OSError('injected stream fsync')):
+                        stream_write(*args)
+                completed_before = set((self.root/'analysis/cycle-coverage').glob('*/*/*/complete.json'))
+                helper_before = invoked.call_count
+                with patch.object(codec,'write',side_effect=fail_stream):
+                    with self.assertRaises(CycleAnalysisOrchestrationError) as failed_stream:
+                        analyzer.analyze(later)
+                self.assertIsInstance(failed_stream.exception.__cause__,OSError)
+                self.assertEqual(invoked.call_count,helper_before)
+                self.assertEqual(set((self.root/'analysis/cycle-coverage').glob('*/*/*/complete.json')),completed_before)
+                self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
+                self.assertTrue(list((self.root/'analysis/.failed').glob('*/formal-evidence-delta.json')))
             updated = analyzer.analyze(later)
             self.assertNotEqual(updated.orchestration_input_sha256,result.orchestration_input_sha256)
             self.assertEqual(file_identity(independent.output_directory/'complete.json'),old_completion)

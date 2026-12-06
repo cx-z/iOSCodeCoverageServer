@@ -56,8 +56,8 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
                 current_build_id=self.f.build,cycle_input_set_sha256=sha,completed_at='2026-01-01T00:00:00Z',
                 lines=counts,per_file=[dict(repo_relative_path='A.java',git_status='A',**counts)],
                 changed_line_coverage_percent=50,build_source_files=[])}
-        from ioscoverage.storage.android_formal_evidence import FORMAT as DELTA_FORMAT,OUTPUT,LEGACY_OUTPUT,encode
-        if inputs['formal_format'] == DELTA_FORMAT:
+        from ioscoverage.storage.android_formal_evidence import FORMATS as DELTA_FORMATS,OUTPUT,LEGACY_OUTPUT,encode
+        if inputs['formal_format'] in DELTA_FORMATS:
             outputs.pop(LEGACY_OUTPUT)
             outputs[OUTPUT] = encode(inputs,rows,rows)
         for name,value in outputs.items():write(staged/name,value)

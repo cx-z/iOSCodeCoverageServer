@@ -61,8 +61,8 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         summary = dict(json.loads((f.directory/'summary.json').read_bytes()),cycle_input_set_sha256=new_sha)
         write(stage/'summary.json',summary)
         write(stage/'commands.json',[])
-        from ioscoverage.storage.android_formal_evidence import FORMAT as DELTA_FORMAT,OUTPUT,encode
-        if inputs['formal_format'] == DELTA_FORMAT:
+        from ioscoverage.storage.android_formal_evidence import FORMATS as DELTA_FORMATS,OUTPUT,encode
+        if inputs['formal_format'] in DELTA_FORMATS:
             raw_rows = outputs['line-evidence.json']['lines']
             write(stage/OUTPUT,encode(inputs,raw_rows,raw_rows))
         else:
