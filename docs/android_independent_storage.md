@@ -1,7 +1,7 @@
 # Android independent raw storage
 
 New analyses publish `inputs.independent_format: android-independent-raw/1`.
-New formal uses `android-formal-evidence-delta/2` (delta/1 remains readable) for compact decisions over the
+New formal uses `android-formal-evidence-delta/3` (delta/1 and delta/2 remain readable) for compact decisions over the
 exact raw/fixed edge; see [formal evidence](android_formal_evidence_storage.md) and
 [fixed-data contract](android_formal_fixed_storage.md). The raw-reference-only
 format below retains its original local fixed-data duties.

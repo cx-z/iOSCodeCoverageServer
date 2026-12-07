@@ -138,3 +138,11 @@ frozen hot/issued views and offline A07 revalidation keep their existing owners.
 Real codec/contract source identities can require fresh independent/fixed objects;
 no old result is rewritten or collected. Contract and compatible producer rollback:
 `docs/android_formal_evidence_storage.md#positional-contributor-identity-delta2`.
+
+`android-formal-evidence-delta/3` gives the fixed rejection a unique exact-true
+role, restoring only the bound supported history policy and
+`no_applicable_compiler_proof`. Successful resolutions remain complete; positional
+identity, first-failure stopping and the full schema-1 logical proof stay intact.
+Each older format keeps its own strict roles. All delta versions retain full
+raw/history/fixed validation, including history without successful contributions.
+No producer-source identity is hidden to reuse an older raw/fixed object.

@@ -1,7 +1,7 @@
 # Android formal evidence overlay
 
-New formal inputs use `formal_format: android-formal-evidence-delta/2`.
-Existing `android-formal-evidence-delta/1` remains readable under its original contract.
+New formal inputs use `formal_format: android-formal-evidence-delta/3`.
+Existing delta/1 and delta/2 remain readable under their original contracts.
 This replaces only the whole-Build `formal-line-evidence.json` persistence duty.
 Canonical raw remains complete and unchanged. Diff/cumulative output, all
 materialized source details, classification, merged exec and diagnostics remain.
@@ -40,7 +40,7 @@ loss of data.
 
 `storage/android_formal_evidence.py` owns the codec. The JSON has exactly:
 
-- `schema_version: 1`, `format` matching the explicit input version (delta/1 or delta/2).
+- `schema_version: 1`, `format` matching the explicit input version (delta/1, delta/2 or delta/3).
 - `input_set_sha256`: the complete formal input identity.
 - `line_count`: exact length of the bound raw's ordered line array.
 - `changes`: strictly increasing unique raw indexes and ordered history attempts.
@@ -84,7 +84,7 @@ Encoding compares every reconstructed field/type/order with the old algorithm's
 actual output; it never discards an unrecognized difference.
 
 `android_formal_contract.validate_outputs` requires the overlay file and forbids
-the expanded file for both delta versions. Older non-delta explicit formal
+the expanded file for all supported delta versions. Older non-delta explicit formal
 versions require the expanded file and forbid the overlay. An unversioned formal cannot adopt an
 overlay. Mixed declarations reject even if either file is individually readable.
 Full physical output-set/SHA/size checks still apply, including nested
@@ -110,7 +110,7 @@ still materializes the compact document and is not the production write path.
 A late validation/write/fsync failure may retain a partial private overlay in
 failure staging; it cannot publish a formal completion or replace an old success.
 Formal publication re-resolves raw, validates the overlay and rechecks every
-declared historical completion/owner/output for **both delta/1 and delta/2**,
+declared historical completion/owner/output for **all supported delta versions**,
 including declared dependencies that supplied no successful attempt. Version
 dispatch in `validate_history` uses the supported format set, not only the current
 producer version. Recovery and completed replay repeat the
@@ -222,3 +222,59 @@ its own real source identity. The d7bed834 reader cannot consume delta/2 success
 pointers. Never rewrite a published format, completion, history owner or pointer
 to make an old binary appear compatible. No migration or production cleanup is
 part of this change.
+
+## Fixed rejection role (delta/3)
+
+New production uses `android-formal-evidence-delta/3`. Expanded legacy, delta/1
+and delta/2 remain readable with their own unchanged roles and required outputs.
+Delta/3 retains delta/2's exact missed-contributor positional binding, raw-line
+ordering, physical inventory and full logical proof. Each attempt has exactly
+one of these roles:
+
+- `{"rejected":true}` reconstructs exactly `{"policy":inputs["history_policy"],
+  "reason":"no_applicable_compiler_proof"}`. Only JSON boolean true is accepted;
+  integers, floats, false, null and other truthy values reject. This version
+  supports the fixed `android-method-graph/3` history policy; another policy needs
+  an explicit contract change. It is read from the bound inputs, never guessed.
+- `{"resolution":<complete successful resolution>}` preserves every successful
+  proof and source member. Both `unchanged_method` and
+  `dependency_control_slice` retain their existing validation.
+
+Missing/null attempts, conflicting/extra roles, unknown policies/reasons and an
+expanded rejection inside delta/3 reject, even with a recomputed logical digest.
+Delta/1 and delta/2 reject the new rejection role. Encoding first validates the
+original complete attempt and full formal row; it cannot turn an unknown result
+into rejection. Absence of history, an empty change set, no missed contributors,
+a rejected attempt and a successful proof remain distinct.
+
+| Producer / consumer | Required fact / former assumption | Delta/3 entry | Identity and failure owner |
+| --- | --- | --- | --- |
+| `history.inherit` | Only producer; fixed two-field rejection; first failure stops | Unchanged full logical attempt | Existing compiler policy and ordered missed contributors; no algorithm changes |
+| `encode` audit / `write` production | Every attempt previously stored full resolution | Validated rejection role; success kept whole | Codec checks every raw/formal field and type before compaction |
+| `_restore_attempts` / `_inherited` | Recover current contributor and exact decision | Position from bound raw; policy from inputs; reason from version | Strict role/version/policy checks, unchanged owner/proof/stop checks |
+| report / full-source / resolver cold | Full frozen decisions and complete raw/fixed edge | Existing `validate_evidence` dispatch over supported formats | Full physical completion/export SHA/size and schema-1 logical proof; discovery stays undecoded |
+| replay / `_finish` / offline A07 | All historical inputs, including unsuccessful sources | Existing `validate_history` supported-format dispatch | Complete owner/completion/raw/fixed reproof and post-isolation keeper checks |
+
+Production `write` still validates and writes a row/attempt at a time. It writes
+the fixed rejection bytes directly, without building changes or compact attempt
+arrays. The audit API remains materializing. Coordinate uniqueness still uses
+memory proportional to row count; row comparison/hash memory also depends on the
+largest row. Input preload, reader JSON parsing, incremental encoding/validation
+allocations and process RSS are separate resource costs.
+
+Only the codec source changes the production engine policy-source inventory for
+this subitem. The real SHA must flow through toolchain identity, independent/fixed
+objects and historical provenance. Identical bound facts expand to identical
+schema-1 canonical JSON including types, array order and final LF. Across source
+epochs, exact historical input/completion identities may change, along with the
+logical digest and MR candidate order; record and verify those differences.
+No dependency or provenance member may be erased to assert equality.
+
+Future separately authorized switching must deploy delta/3 readers and producer
+together, verify the adjacent helper/install pair, budget first-source raw/fixed
+coexistence and retain old successes and recovery data. Compatible producer
+rollback may choose delta/2 while retaining all three readers and complete
+history/dependency gates, using its actual changed source identity. The previous
+delta/2-only binary cannot consume delta/3 success pointers. No in-place migration,
+pointer rewrite, old-result unlink, service switch or cleanup is part of this
+source implementation.

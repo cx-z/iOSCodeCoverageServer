@@ -101,17 +101,17 @@ class AndroidFormalEvidenceTests(unittest.TestCase):
             else:self.raw[0]['state']='covered'
             with self.subTest(change=change),self.assertRaises(ValueError):codec.encode(self.inputs,self.raw,rows)
 
-    def test_v1_v2_same_bound_facts_and_strict_mixed_attempt_shapes(self):
-        """Both explicit codecs restore identical bytes without accepting mixed roles."""
+    def test_legacy_and_current_same_bound_facts_and_strict_mixed_attempt_shapes(self):
+        """Legacy and current codecs restore identical bytes without mixed roles."""
         old = dict(self.inputs,formal_format=codec.LEGACY_FORMAT)
         v1 = codec.encode(old,self.raw,self.formal)
-        v2 = codec.encode(self.inputs,self.raw,self.formal)
-        self.assertEqual(v1['logical'],v2['logical'])
+        current = codec.encode(self.inputs,self.raw,self.formal)
+        self.assertEqual(v1['logical'],current['logical'])
         self.assertEqual(encoded(codec.decode(v1,old,self.raw)),
-                         encoded(codec.decode(v2,self.inputs,self.raw)))
-        for change in v2['changes']:
-            self.assertTrue(all(set(a)=={'resolution'} for a in change['history_resolutions']))
-        for document,inputs,other in ((v1,old,v2),(v2,self.inputs,v1)):
+                         encoded(codec.decode(current,self.inputs,self.raw)))
+        for change in current['changes']:
+            self.assertTrue(all(set(a) in ({'resolution'},{'rejected'}) for a in change['history_resolutions']))
+        for document,inputs,other in ((v1,old,current),(current,self.inputs,v1)):
             bad = dict(document,changes=other['changes'])
             with self.assertRaises(ValueError):codec.validate(bad,inputs,self.raw)
             with self.assertRaises(ValueError):codec.validate(document,
@@ -142,3 +142,43 @@ class AndroidFormalEvidenceTests(unittest.TestCase):
         self.assertEqual(codec.decode(codec.encode(self.inputs,no_missed,no_missed),self.inputs,no_missed)['lines'],no_missed)
         after = copy.deepcopy(no_missed);after[0]['history_resolutions']=[rejection]
         with self.assertRaises(ValueError):codec.encode(self.inputs,no_missed,after)
+
+    def test_v3_rejection_role_is_unique_and_exact_true(self):
+        """Neither truthiness nor an expanded old rejection can authorize this role."""
+        good = codec.encode(self.inputs,self.raw,self.formal)
+        slot = good['changes'][1]['history_resolutions']
+        self.assertEqual(slot[-1],dict(rejected=True))
+        rejection = self.formal[1]['history_resolutions'][-1]['resolution']
+        bad_roles = [{},None,True,dict(resolution=None),dict(resolution=rejection),
+            dict(rejected=True,resolution=rejection),dict(rejected=True,extra=0)]
+        bad_roles += [dict(rejected=v) for v in (1,1.0,False,None,'true',[],{})]
+        for role in bad_roles:
+            bad=copy.deepcopy(good);bad['changes'][1]['history_resolutions'][-1]=role
+            with self.subTest(role=role),self.assertRaises(ValueError):codec.validate(bad,self.inputs,self.raw)
+        for version in (codec.LEGACY_FORMAT,codec.POSITIONAL_FORMAT):
+            inputs=dict(self.inputs,formal_format=version)
+            bad=copy.deepcopy(codec.encode(inputs,self.raw,self.formal))
+            bad['changes'][1]['history_resolutions'][-1]=dict(rejected=True)
+            with self.assertRaises(ValueError):codec.validate(bad,inputs,self.raw)
+        for policy in (None,'unknown',False):
+            inputs=dict(self.inputs,history_policy=policy)
+            with self.assertRaises(ValueError):codec.encode(inputs,self.raw,self.raw)
+        for resolution in (dict(rejection,reason='unknown'),dict(rejection,policy='unknown'),
+                           dict(rejection,extra=True)):
+            rows=copy.deepcopy(self.formal);rows[1]['history_resolutions'][-1]['resolution']=resolution
+            with self.assertRaises(ValueError):codec.encode(self.inputs,self.raw,rows)
+
+    def test_all_versions_and_both_success_proofs_keep_complete_resolution(self):
+        """Same-bound expansion includes both compiler proofs and every source member."""
+        rows=copy.deepcopy(self.formal)
+        rows[0]['history_resolutions'][0]['resolution']['proof']='dependency_control_slice'
+        rows[0]['historical_evidence'][0]['proof']='dependency_control_slice'
+        logical=[]
+        for version in codec.FORMATS:
+            inputs=dict(self.inputs,formal_format=version)
+            doc=codec.encode(inputs,self.raw,rows)
+            logical.append(doc['logical'])
+            self.assertEqual(encoded(codec.decode(doc,inputs,self.raw)['lines']),encoded(rows))
+            stored=doc['changes'][0]['history_resolutions'][0]['resolution']
+            self.assertEqual(encoded(stored),encoded(rows[0]['history_resolutions'][0]['resolution']))
+        self.assertTrue(all(v==logical[0] for v in logical))

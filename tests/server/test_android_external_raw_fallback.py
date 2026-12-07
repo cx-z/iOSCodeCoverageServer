@@ -27,7 +27,7 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         source = f.h.f.projector.repository.source(f.h.diff['head_sha'],'Model.java')
         sha = hashlib.sha256(source.encode()).hexdigest()
         inputs = dict(f.current['inputs'],independent=True,independent_format=RAW_FORMAT,
-            historical_evidence=[],history_policy='fixture',engine=dict(jacoco_version='0.8.16'),
+            historical_evidence=[],history_policy='android-method-graph/3',engine=dict(jacoco_version='0.8.16'),
             runs=[dict(id=str(uuid.uuid4()),cycle_id=cycle,build_id=build,
                 metadata_sha256='a'*64,payload_sha256='b'*64,payload_size=1)])
         staged = store.analysis_root/'external-raw-fixture'

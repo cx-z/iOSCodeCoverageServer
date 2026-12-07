@@ -157,3 +157,12 @@ set still scales with raw line count. A partial private file cannot authorize
 publication. `android_formal_contract.validate_history` dispatches both supported
 delta versions and rechecks every declared history completion/owner/full closure,
 including dependencies without a positive proof, before recovery/replay success.
+
+
+Delta/3 report readers restore fixed rejections from bound inputs and validate
+the formal-local, current-raw and fixed completions plus the full logical proof.
+Publication, recovery/replay and offline A07 separately validate declared
+historical completions and owners through `validate_history`. Expanded legacy
+and delta/1/delta/2 retain their own roles and required outputs. Versioned
+encoding, dependency validation and rollback are defined in the
+[formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).

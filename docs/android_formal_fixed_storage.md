@@ -1,7 +1,7 @@
 # Android formal fixed-data references
 
 `android-formal-fixed-reference/1` extends the exact `current_raw` dependency.
-New `android-formal-evidence-delta/2` (and existing delta/1) retains that same fixed/raw edge and replaces
+New `android-formal-evidence-delta/3` (and existing delta/1 and delta/2) retains that same fixed/raw edge and replaces
 only the expanded formal proof, described in
 [formal evidence storage](android_formal_evidence_storage.md). The older version
 below keeps its original expanded proof duty.

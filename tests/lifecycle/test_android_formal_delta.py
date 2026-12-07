@@ -69,3 +69,8 @@ class AndroidFormalDeltaSharedTests(shared.AndroidGraphReuseTests):
 class AndroidFormalDeltaV1CompatibilityTests(AndroidFormalDeltaTests):
     """Retain delta/1 duties and complete read/recovery/cleanup validation."""
     from ioscoverage.storage.android_formal_evidence import LEGACY_FORMAT as formal_format
+
+
+class AndroidFormalDeltaV2CompatibilityTests(AndroidFormalDeltaTests):
+    """Keep delta/2 required outputs, raw/fixed closure and recovery intact."""
+    from ioscoverage.storage.android_formal_evidence import POSITIONAL_FORMAT as formal_format

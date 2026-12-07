@@ -15,8 +15,9 @@ from ioscoverage.analysis.android.publication import encoded,identity
 
 
 LEGACY_FORMAT = 'android-formal-evidence-delta/1'
-FORMAT = 'android-formal-evidence-delta/2'
-FORMATS = (LEGACY_FORMAT,FORMAT)
+POSITIONAL_FORMAT = 'android-formal-evidence-delta/2'
+FORMAT = 'android-formal-evidence-delta/3'
+FORMATS = (LEGACY_FORMAT,POSITIONAL_FORMAT,FORMAT)
 OUTPUT = 'formal-evidence-delta.json'
 LEGACY_OUTPUT = 'formal-line-evidence.json'
 _HISTORY = {'historical_evidence','history_resolutions'}
@@ -88,8 +89,8 @@ def _inherited(row, attempts, inputs):
     return result
 
 
-def _restore_attempts(row, attempts):
-    """Bind v2 attempts to the missed-contributor prefix by position, never name.
+def _restore_attempts(row, attempts, inputs):
+    """Bind positional attempts to the missed-contributor prefix by position, never name.
 
     Repeated identities remain distinct positions. Empty/extra/incomplete prefixes
     and attempts after rejection are rejected by the unchanged inheritance gate.
@@ -100,11 +101,34 @@ def _restore_attempts(row, attempts):
         raise ValueError('invalid Android formal compact attempts')
     restored = []
     for contributor,attempt in zip(missed,attempts):
-        if not isinstance(attempt,dict) or set(attempt) != {'resolution'}:
+        if not isinstance(attempt,dict):
+            raise ValueError('invalid Android formal compact attempt fields')
+        if inputs['formal_format'] == FORMAT and set(attempt) == {'rejected'}:
+            if attempt['rejected'] is not True:
+                raise ValueError('invalid Android formal rejection marker')
+            resolution = dict(policy=inputs['history_policy'],reason='no_applicable_compiler_proof')
+        elif set(attempt) == {'resolution'}:
+            resolution = attempt['resolution']
+            if inputs['formal_format'] == FORMAT and isinstance(resolution,dict) and 'reason' in resolution:
+                raise ValueError('expanded Android formal rejection in compact format')
+        else:
             raise ValueError('invalid Android formal compact attempt fields')
         restored.append(dict(class_name=contributor['class_name'],method=contributor['method'],
-                             resolution=attempt['resolution']))
+                             resolution=resolution))
     return restored
+
+
+def _compact_attempt(attempt, version):
+    """Encode only the validated fixed rejection; successful proofs stay complete."""
+    if version == FORMAT and 'reason' in attempt['resolution']:
+        return dict(rejected=True)
+    return dict(resolution=attempt['resolution'])
+
+
+def _check_policy(inputs):
+    """The new rejection role authorizes only the supported compiler policy."""
+    if inputs.get('formal_format') == FORMAT and inputs.get('history_policy') != 'android-method-graph/3':
+        raise ValueError('unsupported Android formal rejection policy')
 
 
 def _logical(rows):
@@ -133,6 +157,7 @@ def _check_lines(inputs, raw, formal):
     """Check the complete line inventory before encoding any staged bytes."""
     if inputs.get('formal_format') not in FORMATS or not isinstance(raw,list) or not isinstance(formal,list):
         raise ValueError('unsupported Android formal overlay')
+    _check_policy(inputs)
     _coordinates(raw)
     if len(raw) != len(formal):
         raise ValueError('Android formal line inventory differs')
@@ -162,8 +187,8 @@ def encode(inputs, raw, formal):
     _check_lines(inputs,raw,formal)
     changes = []
     for index,attempts in _changes(inputs,raw,formal):
-        stored = ([dict(resolution=a['resolution']) for a in attempts]
-                  if inputs['formal_format'] == FORMAT else attempts)
+        stored = ([_compact_attempt(a,inputs['formal_format']) for a in attempts]
+                  if inputs['formal_format'] != LEGACY_FORMAT else attempts)
         changes.append(dict(raw_line=index,history_resolutions=stored))
     return dict(schema_version=1,format=inputs['formal_format'],input_set_sha256=identity(inputs),
         line_count=len(raw),changes=changes,logical=_logical(formal))
@@ -190,7 +215,9 @@ def write(path, inputs, raw, formal):
             for position,attempt in enumerate(attempts):
                 if position:
                     output.write(b',')
-                if inputs['formal_format'] == FORMAT:
+                if inputs['formal_format'] == FORMAT and 'reason' in attempt['resolution']:
+                    output.write(b'{"rejected":true}')
+                elif inputs['formal_format'] != LEGACY_FORMAT:
                     output.write(b'{"resolution":')
                     output.write(encoded(attempt['resolution']))
                     output.write(b'}')
@@ -216,6 +243,7 @@ def _rows(document, inputs, raw):
             or type(document['line_count']) is not int or document['line_count'] != len(raw)
             or not isinstance(document['changes'],list)):
         raise ValueError('invalid Android formal overlay contract')
+    _check_policy(inputs)
     _coordinates(raw)
     changes = iter(document['changes'])
     end = object()
@@ -229,8 +257,8 @@ def _rows(document, inputs, raw):
                 raise ValueError('invalid Android formal raw line index')
             if pending['raw_line'] == index:
                 attempts = pending['history_resolutions']
-                if inputs['formal_format'] == FORMAT:
-                    attempts = _restore_attempts(row,attempts)
+                if inputs['formal_format'] != LEGACY_FORMAT:
+                    attempts = _restore_attempts(row,attempts,inputs)
                 row = _inherited(row,attempts,inputs)
                 previous = index
                 pending = next(changes,end)

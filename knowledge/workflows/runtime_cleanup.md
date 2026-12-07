@@ -154,3 +154,10 @@ frozen hot/issued views and offline A07 revalidation keep their existing owners.
 Real codec/contract source identities can require fresh independent/fixed objects;
 no old result is rewritten or collected. Contract and compatible producer rollback:
 `docs/android_formal_evidence_storage.md#positional-contributor-identity-delta2`.
+
+
+Offline A07 validates every supported formal format, including delta/3, and
+protects the full current/history/previous/recovery/failed closure even without
+successful history contributions. Candidate/keeper/fixed reproof after isolation
+remains mandatory. Dependency duties and rollback are defined in the
+[formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).

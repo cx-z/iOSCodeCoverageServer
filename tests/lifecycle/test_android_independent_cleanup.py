@@ -39,7 +39,7 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
         self.inputs = dict(cycle_id=self.cycle,build_id=self.build,manifest_sha256=identity(manifest),
             engine=dict(jacoco_version='0.8.16',policy='fixture',jars={'helper':'a'*64}),
             git_sha='a'*40,merge_base_sha='b'*40,target_sha_at_build='b'*40,
-            independent=True,historical_evidence=[],history_policy='graph/3')
+            independent=True,historical_evidence=[],history_policy='android-method-graph/3')
         if getattr(self,'independent_format',None):
             self.inputs['independent_format'] = self.independent_format
         if getattr(self,'fixed_storage',None):

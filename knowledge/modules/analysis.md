@@ -233,3 +233,10 @@ changes/attempt wrappers. It retains canonical bytes, logical proof, flush/fsync
 and existing publication gates. Audit `encode` remains materializing. Both
 delta/1 and delta/2 revalidate every declared historical completion, owner and
 full independent/fixed dependency before publication, replay or recovery success.
+
+
+Delta/3 streams compact fixed rejections through `android_formal_evidence.write`
+while preserving complete successful proofs and inheritance order. Publication,
+replay and recovery validate all declared history dependencies across supported
+formats. Encoding, source identities and rollback are defined in the
+[formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
