@@ -59,11 +59,12 @@ def validate_roles(store, directory, outputs):
         raise ValueError('Android fixed snapshot bytes differ')
 
 
-def resolve(store, directory, inputs, outputs):
+def resolve(store, directory, inputs, outputs, *, validated_graphs=None):
     """Verify completion-bound fixed dependency; legacy stays wholly local.
 
     Called only by full consumers, never MR cache identity discovery. There is no
-    global proof cache; each caller owns its immutable validation result.
+    global proof cache; only an MR cold owner may pass its local graph proofs.
+    Every reference edge and all physical bytes are verified on every call.
     """
     if 'fixed_storage' not in inputs:
         return dict(directory=directory,outputs={k:v for k,v in outputs.items() if is_fixed_output(k)})
@@ -77,10 +78,10 @@ def resolve(store, directory, inputs, outputs):
     if (set(ref) != {'format','fixed_input_sha256','completion'} or ref['format'] != FORMAT
             or ref['fixed_input_sha256'] != key):
         raise ValueError('Android fixed reference identity differs')
-    return resolve_object(store,inputs,ref)
+    return resolve_object(store,inputs,ref,validated_graphs=validated_graphs)
 
 
-def resolve_object(store, inputs, ref):
+def resolve_object(store, inputs, ref, *, validated_graphs=None):
     """Fully validate an exact completed object, before generation or dependency use.
 
     The caller binds the physical completion before this scan. No validation
@@ -104,9 +105,36 @@ def resolve_object(store, inputs, ref):
     from ioscoverage.analysis.android.structure_storage import FORMAT as GRAPH_FORMAT,rows
     if inputs.get('structure_storage') != GRAPH_FORMAT:
         raise ValueError('Android fixed graph policy differs')
-    for _ in rows(destination/'engine/method-structure.tsv'):
-        pass
+    # A proof names the exact owner, canonical non-Run inputs, physical marker
+    # and complete role inventory, after the full physical scan above. Rehashing
+    # is mandatory even on a hit: paths, stat data and logical SHA cannot prove
+    # that the bytes still match a previously exhausted codec stream.
+    proof = ((str(destination),key,ref['completion']['size'],
+              ref['completion']['sha256'],identity(complete))
+             if validated_graphs is not None else None)
+    proved = validated_graphs is not None and proof in validated_graphs
+    if not proved:
+        # Only bytes consumed by this codec pass can authorize a reusable proof.
+        # Separate before/after path hashes cannot detect replacement + restore.
+        binding = dict(expected_physical=dict(
+            gzip=complete['outputs']['engine/method-structure.tsv.gz'],
+            descriptor=complete['outputs']['engine/method-structure.tsv.storage.json'])) if validated_graphs is not None else {}
+        for _ in rows(destination/'engine/method-structure.tsv',**binding):
+            pass
+    if validated_graphs is not None:
+        # Preserve the graph read's later validation point even on a hit. A new
+        # plain mirror or graph/descriptor drift after the full inventory scan
+        # must not borrow a prior logical proof. First proofs use the same guard
+        # before recording success; no stat-only identity can authorize reuse.
+        plain = destination/'engine/method-structure.tsv'
+        if plain.exists() or plain.is_symlink():
+            raise ValueError('unexpected Android fixed graph mirror')
+        for name in GRAPH_OUTPUTS:
+            if file_identity(destination/name) != complete['outputs'][name]:
+                raise ValueError('Android fixed graph changed during validation')
     if file_identity(marker) != ref['completion']:
         raise ValueError('Android fixed completion changed during validation')
+    if validated_graphs is not None:
+        validated_graphs.add(proof)
     return dict(directory=destination,outputs={k:v for k,v in complete['outputs'].items()
         if is_fixed_output(k)},reference=ref)

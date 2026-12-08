@@ -17,7 +17,7 @@ VARIABLE_OUTPUTS = frozenset(('inputs.json', 'summary.json', 'commands.json',
     'engine/method-lines.tsv'))
 
 
-def metadata(root, cycle_id, reference, *, require_contract=True):
+def metadata(root, cycle_id, reference, *, require_contract=True, validated_graphs=None):
     """Read completion-bound small metadata; never use it alone to authorize omission."""
     store = CoverageReportStore(root, None)
     build, sha = reference['build_id'], reference['input_set_sha256']
@@ -41,7 +41,7 @@ def metadata(root, cycle_id, reference, *, require_contract=True):
     if require_contract:
         validate_outputs(inputs,outputs)
     from .android_fixed_contract import resolve as resolve_fixed,REFERENCE
-    fixed = resolve_fixed(store,directory,inputs,outputs)
+    fixed = resolve_fixed(store,directory,inputs,outputs,validated_graphs=validated_graphs)
     facts = {k:v for k,v in outputs.items() if k != REFERENCE}
     facts.update(fixed['outputs'])
     if inputs.get('independent_format') == FORMAT:
@@ -93,7 +93,7 @@ def replacement_reason(old, new):
     return None
 
 
-def validate(item, root):
+def validate(item, root, *, validated_graphs=None):
     """Verify the whole immutable tree before a declared duplicate can be omitted."""
     directory = item['directory']
     if any(p.is_symlink() for p in directory.rglob('*')):
@@ -101,7 +101,7 @@ def validate(item, root):
     CoverageReportStore(root,None)._validate_result_directory(directory,'complete.json',
         'cycle_input_set_sha256',item['reference']['input_set_sha256'])
     from .android_fixed_contract import resolve as resolve_fixed
-    fixed = resolve_fixed(CoverageReportStore(root,None),directory,item['inputs'],item['completion']['outputs'])
+    fixed = resolve_fixed(CoverageReportStore(root,None),directory,item['inputs'],item['completion']['outputs'],validated_graphs=validated_graphs)
     if fixed != item['fixed']:
         raise ValueError('independent fixed dependency changed')
     if item['inputs'].get('independent_format') == FORMAT:
@@ -128,10 +128,11 @@ def derived_semantics(item):
     return normalize(derived)
 
 
-def selection(root, cycle_id, references):
+def selection(root, cycle_id, references, *, validated_graphs=None):
     """Return ordered consumers and proof pairs; invalid evidence stays discoverable.
 
-    No persisted selection, mutable cache or new publication lifetime is added.
+    No persisted selection or new publication lifetime is added. Optional graph
+    proofs belong only to the calling MR cold owner; offline calls omit them.
     Only potentially redundant pairs pay for whole-output validation. If either
     result is unavailable the original consumer remains, preserving fallback.
     """
@@ -139,7 +140,7 @@ def selection(root, cycle_id, references):
     for ref in references:
         sha = ref['input_set_sha256']
         try:
-            old = metadata(root,cycle_id,ref,require_contract=False)
+            old = metadata(root,cycle_id,ref,require_contract=False,validated_graphs=validated_graphs)
             if ('independent_format' not in old['inputs']
                     and not required_outputs(old['inputs']) <= old['completion']['outputs'].keys()):
                 # A declared legacy contract is incomparable, not a transient
@@ -159,7 +160,7 @@ def selection(root, cycle_id, references):
                 for item in (new,old):
                     key = item['reference']['input_set_sha256']
                     if key not in verified:
-                        validate(item,root)
+                        validate(item,root,validated_graphs=validated_graphs)
                         verified.add(key)
                 if derived_semantics(old) != derived_semantics(new):
                     reason = 'derived_semantics_differ'

@@ -240,3 +240,10 @@ while preserving complete successful proofs and inheritance order. Publication,
 replay and recovery validate all declared history dependencies across supported
 formats. Encoding, source identities and rollback are defined in the
 [formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
+
+
+MR-only invocation-local graph proof reuse is implemented in the fixed reader;
+publication, helper lookup, completed replay and history calls remain stateless
+and fully verify logical streams. Real changed fixed/formal contract and structure-codec SHA remain
+in toolchain policy sources and may require first-identity raw/fixed coexistence.
+See [MR cold validation](../../docs/android_mr_cold_validation.md).

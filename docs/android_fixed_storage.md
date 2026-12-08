@@ -191,3 +191,11 @@ are released. Other A03 calculation reuse, A04/A05, object collection/TTL and in
 retirement remain future scope; real oversized new input, exhaustive history,
 stable repeated performance, continuous peaks and physical power-loss/disk-full
 acceptance remain separate gates.
+
+
+For a single online MR cold snapshot, the resolver may pass an invocation-local
+set of exact external graph proofs. All physical hashes and each reference edge
+still run on every call; only repeated logical graph exhaustion is reused after
+an identical complete physical proof. Publication/replay/history and offline A07
+remain stateless. See [cold validation](android_mr_cold_validation.md) for the
+identity/TOCTOU table, scope, tests and compatible rollback.

@@ -45,7 +45,7 @@ class AndroidFormalFallbackTests(unittest.TestCase):
         self.entries = []
         self.h.resolver.report_store = SimpleNamespace(get_report=self.disk.store.get_report,
             get_mr_report_snapshot=self.disk.store.get_mr_report_snapshot,
-            get_mr_evidence_references=lambda *args:[],get_mr_evidence=lambda *args:copy.deepcopy(self.entries))
+            get_mr_evidence_references=lambda *args:[],get_mr_evidence=lambda *args,**kwargs:copy.deepcopy(self.entries))
 
     def resolve_file(self, version='123'):
         """Use the production resolver, projector, storage validator and extension contract."""

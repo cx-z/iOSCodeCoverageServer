@@ -30,8 +30,8 @@ class AndroidStrictPresentationTests(unittest.TestCase):
         gitlab = SimpleNamespace(project_registry=registry,fetch_version_refs=lambda url,version:self.diff)
         reports = SimpleNamespace(get_report=lambda cycle:copy.deepcopy(self.report),
             get_mr_evidence_references=lambda cycle,report:[],
-            get_mr_evidence=lambda cycle,report,references:[copy.deepcopy(self.evidence)],
-            get_mr_report_snapshot=lambda cycle,report:copy.deepcopy(self.formal))
+            get_mr_evidence=lambda cycle,report,references,**kwargs:[copy.deepcopy(self.evidence)],
+            get_mr_report_snapshot=lambda cycle,report,**kwargs:copy.deepcopy(self.formal))
         self.resolver = MergeRequestCoverageResolver(gitlab,
             SimpleNamespace(get_build=lambda key:copy.deepcopy(self.f.builds[key])),None,reports)
         self.resolver.resolve = lambda url,**kwargs:dict(cycle=dict(id=self.f.cycle),

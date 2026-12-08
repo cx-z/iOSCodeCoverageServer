@@ -53,7 +53,7 @@ def references(root,cycle_id):
     return result
 
 
-def load(store,cycle_id,reference):
+def load(store,cycle_id,reference, *, validated_graphs=None):
     """Verify every output and source binding before exposing full same-Build hits."""
     build_id = store._normalize_uuid(reference['build_id'])
     sha = reference['input_set_sha256']
@@ -71,7 +71,7 @@ def load(store,cycle_id,reference):
     if 'independent_format' in inputs or 'intermediate_storage' in inputs:
         validate_outputs(inputs,complete['outputs'])
     from .android_fixed_contract import resolve as resolve_fixed
-    fixed = resolve_fixed(store,directory,inputs,complete['outputs'])
+    fixed = resolve_fixed(store,directory,inputs,complete['outputs'],validated_graphs=validated_graphs)
     index = json.loads((fixed['directory']/'source-index.json').read_bytes())
     if 'independent_format' in inputs or 'intermediate_storage' in inputs:
         validate_snapshots(index,fixed['outputs'])

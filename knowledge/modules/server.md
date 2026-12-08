@@ -51,3 +51,18 @@ verification from its local report-reference discovery to that same cold snapsho
 owner. Warm refreshes do not repeat graph decoding before cache lookup. Schema 1
 and direct report/file APIs retain complete validation; no separate proof cache
 or persistent contract is introduced.
+
+
+Android MR cold owners may pass a local set of immutable external fixed-graph
+proof keys through selection, evidence loading and formal/current-fixed reading.
+Every reference edge and full physical SHA/size inventory is still reverified on
+every call; only repeated codec exhaustion of identical completely proven bytes
+is reused. Every proof rehashes graph/descriptor at the original later graph-read boundary;
+first proofs additionally bind the descriptor raw bytes parsed and full gzip bytes
+actually consumed by the codec to completion before recording success. Separate
+path rehashes alone cannot authorize a reusable proof after replacement/restore. State is confined to one existing Future owner's snapshot invocation;
+hot/issued views retain their original freeze, while retry/new key/eviction start
+fresh. Direct report/file, publication/replay/history and offline A07 omit this
+state and retain complete independent proof responsibilities. Identity, TOCTOU,
+consumer table and compatible rollback:
+[MR cold validation](../../docs/android_mr_cold_validation.md).

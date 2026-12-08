@@ -38,13 +38,13 @@ class AndroidSharedFixedResolverTests(fixed.AndroidFixedResolverReadTests):
         self.store.get_mr_evidence_references = MethodType(CoverageReportStore.get_mr_evidence_references,self.store)
         rows = structure_storage.rows
         observations = []
-        def observed(path):
+        def observed(path,**kwargs):
             """Every graph scan must have a pending Future and a claimed cold slot."""
             observations.append((self.resolver._projection_slots._value,len(self.resolver._projection_pending)))
-            yield from rows(path)
+            yield from rows(path,**kwargs)
         with patch.object(structure_storage,'rows',observed):
             first = self.resolve()
-            self.assertGreater(len(observations),0)
+            self.assertEqual(len(observations),1)
             self.assertTrue(all(slot<2 and pending>0 for slot,pending in observations))
             cold_count = len(observations)
             self.assertEqual(self.resolve(),first)

@@ -166,3 +166,18 @@ historical completions and owners through `validate_history`. Expanded legacy
 and delta/1/delta/2 retain their own roles and required outputs. Versioned
 encoding, dependency validation and rollback are defined in the
 [formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
+
+
+Android MR cold owners may pass a local set of immutable external fixed-graph
+proof keys through selection, evidence loading and formal/current-fixed reading.
+Every reference edge and full physical SHA/size inventory is still reverified on
+every call; only repeated codec exhaustion of identical completely proven bytes
+is reused. Every proof rehashes graph/descriptor at the original later graph-read boundary;
+first proofs additionally bind the descriptor raw bytes parsed and full gzip bytes
+actually consumed by the codec to completion before recording success. Separate
+path rehashes alone cannot authorize a reusable proof after replacement/restore. State is confined to one existing Future owner's snapshot invocation;
+hot/issued views retain their original freeze, while retry/new key/eviction start
+fresh. Direct report/file, publication/replay/history and offline A07 omit this
+state and retain complete independent proof responsibilities. Identity, TOCTOU,
+consumer table and compatible rollback:
+[MR cold validation](../../docs/android_mr_cold_validation.md).

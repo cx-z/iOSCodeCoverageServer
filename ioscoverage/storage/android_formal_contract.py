@@ -69,7 +69,7 @@ def current_inputs(inputs):
     return result
 
 
-def resolve(store, inputs, *, full=True):
+def resolve(store, inputs, *, full=True, validated_graphs=None):
     """Fully verify the exact raw dependency, including actual Runs/tool/policy.
 
     The returned completion's export descriptor covers the entire canonical raw
@@ -110,7 +110,7 @@ def resolve(store, inputs, *, full=True):
         raise ValueError('Android formal raw inputs or export differ')
     validate_independent_outputs(actual,outputs)
     from .android_fixed_contract import resolve as resolve_fixed
-    fixed = resolve_fixed(store,directory,actual,outputs)
+    fixed = resolve_fixed(store,directory,actual,outputs,validated_graphs=validated_graphs)
     fixed_directory = fixed['directory']
     fixed_outputs = fixed['outputs']
     if full:

@@ -323,6 +323,10 @@ class MergeRequestCoverageResolver:
             """Computes a request-confined projection outside cache locks."""
 
             android = report.get('coverage_engine') == 'jacoco'
+            # Confined to this Future owner's create_snapshot, inside its cold
+            # slot. Only immutable graph-proof keys survive between consumers;
+            # success, failure, retries and other input keys never retain them.
+            validation = dict(validated_graphs=set()) if android else {}
             strict = page_diff == reference["build_diff"] and (android or not independent)
             if strict and not android:
                 snapshot = self.report_store.get_mr_report_snapshot(cycle_id, report)
@@ -332,9 +336,9 @@ class MergeRequestCoverageResolver:
             else:
                 definition = normalized.project
                 repository = self.gitlab_client.project_registry.repository(definition.project)
-                evidence = self.report_store.get_mr_evidence(cycle_id, report, independent)
+                evidence = self.report_store.get_mr_evidence(cycle_id, report, independent, **validation)
                 try:
-                    published = self.report_store.get_mr_report_snapshot(cycle_id, report)
+                    published = self.report_store.get_mr_report_snapshot(cycle_id, report, **validation)
                     snapshot = MergeRequestPresentation(repository, definition, self.coverage_store).project(
                         cycle_id, page_diff, evidence, {"build_id": report["current_build_id"],
                             **published})

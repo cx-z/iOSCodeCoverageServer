@@ -89,7 +89,7 @@ class AndroidExternalRawFallbackTests(unittest.TestCase):
         # raw remains independently verifiable and the fallback still has facts.
         f.h.resolver.report_store = SimpleNamespace(get_report=store.get_report,
             get_mr_report_snapshot=store.get_mr_report_snapshot,get_mr_evidence_references=lambda *a:[],
-            get_mr_evidence=lambda *a:[dict(build_id=build,payload=None,error='evidence_unavailable')])
+            get_mr_evidence=lambda *a,**kw:[dict(build_id=build,payload=None,error='evidence_unavailable')])
         rows = f.resolve_file('731')
         self.assertEqual(rows[1]['state'],'not_measurable')
         self.assertEqual(rows[1]['reason'],'compiler_proven_declaration')

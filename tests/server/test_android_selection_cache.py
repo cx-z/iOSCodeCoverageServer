@@ -70,7 +70,7 @@ class AndroidSelectionCacheTests(unittest.TestCase):
         self.url = 'https://git.example.test/fixture/android/merge_requests/18/diffs'
         self.store.get_report = lambda cycle:copy.deepcopy(self.report)
         self.store.get_mr_report_reference = self.store.get_report
-        self.store.get_mr_report_snapshot = lambda *args:dict(files=[],details={},summary=counts([],coverage_available=True),
+        self.store.get_mr_report_snapshot = lambda *args,**kwargs:dict(files=[],details={},summary=counts([],coverage_available=True),
             source_bindings={'A.java':dict(source_root_id='main',module_id=':app')})
         self.resolver = MergeRequestCoverageResolver(
             SimpleNamespace(project_registry=registry,fetch_version_refs=lambda *args:dict(self.diff)),
@@ -110,12 +110,12 @@ class AndroidSelectionCacheTests(unittest.TestCase):
         started, release, joined = threading.Event(), threading.Event(), threading.Event()
         validate, future_result = android_selection.validate, Future.result
 
-        def slow_proof(*args):
+        def slow_proof(*args,**kwargs):
             """Hold the single cold owner at its real proof boundary."""
             started.set()
             if not release.wait(5):
                 raise RuntimeError('proof gate timed out')
-            return validate(*args)
+            return validate(*args,**kwargs)
 
         def wait_on_future(future,*args,**kwargs):
             """Identify only the resolver's Future, not executor-result waits."""

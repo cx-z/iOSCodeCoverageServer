@@ -53,11 +53,11 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
         rows = structure_storage.rows
         observations = []
 
-        def observed(path):
+        def observed(path,**kwargs):
             """Count the real graph codec and its actual Future/slot ownership."""
             observations.append((self.resolver._projection_slots._value,
                                  len(self.resolver._projection_pending)))
-            yield from rows(path)
+            yield from rows(path,**kwargs)
 
         with patch.object(structure_storage,'rows',observed):
             first = self.resolve()
@@ -82,13 +82,13 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
         rows,result = structure_storage.rows,Future.result
         calls = []
 
-        def held(path):
+        def held(path,**kwargs):
             """Hold the owner at graph verification until another request joins."""
             calls.append(path)
             started.set()
             if not release.wait(8):
                 raise RuntimeError('graph verification gate timed out')
-            yield from rows(path)
+            yield from rows(path,**kwargs)
 
         def waited(future,*args,**kwargs):
             """Observe resolver waiters without counting executor result waits."""
@@ -119,7 +119,7 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
         lock = threading.Lock()
         active,peak,calls = 0,0,0
 
-        def held(path):
+        def held(path,**kwargs):
             """Measure concurrent graph work while holding both permitted owners."""
             nonlocal active,peak,calls
             with lock:
@@ -131,7 +131,7 @@ class AndroidFixedResolverReadTests(unittest.TestCase):
             try:
                 if not release.wait(8):
                     raise RuntimeError('cold slot gate timed out')
-                yield from rows(path)
+                yield from rows(path,**kwargs)
             finally:
                 with lock:
                     active -= 1

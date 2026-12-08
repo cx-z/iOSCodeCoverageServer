@@ -96,10 +96,10 @@ class CoverageReportStore:
             "files": report["files"],
         }
 
-    def get_mr_report_snapshot(self, cycle_id: str, expected: Mapping[str, object]):
+    def get_mr_report_snapshot(self, cycle_id: str, expected: Mapping[str, object], *, validated_graphs=None):
         """Projects all strict-path lines in one validated immutable read for MR display."""
 
-        loaded = self._load_latest(cycle_id)
+        loaded = self._load_latest(cycle_id, validated_graphs=validated_graphs)
         for field in ("generation", "current_build_id", "orchestration_input_sha256", "cycle_input_set_sha256"):
             if loaded.get(field) != expected.get(field):
                 raise CoverageReportError("report_identity_mismatch", "Report changed during MR projection")
@@ -155,7 +155,7 @@ class CoverageReportStore:
             selected.append(reference)
         return selected
 
-    def get_mr_evidence(self, cycle_id: str, report: Mapping[str, object], independent_references=()):
+    def get_mr_evidence(self, cycle_id: str, report: Mapping[str, object], independent_references=(), *, validated_graphs=None):
         """Selects and loads exports inside the resolver's shared cold computation.
 
         The orchestration is revalidated against the exact supplied report pointer.
@@ -166,11 +166,11 @@ class CoverageReportStore:
         if report.get("coverage_engine") == "jacoco":
             from ioscoverage.storage.android_evidence import load
             from ioscoverage.storage.android_selection import selection
-            selected = selection(self.analysis_root,cycle_id,independent_references)
+            selected = selection(self.analysis_root,cycle_id,independent_references,validated_graphs=validated_graphs)
             evidence = []
             for reference in selected['references']:
                 try:
-                    evidence.append(load(self,cycle_id,reference))
+                    evidence.append(load(self,cycle_id,reference,validated_graphs=validated_graphs))
                 except (CoverageReportError,OSError,ValueError,KeyError,TypeError):
                     evidence.append(dict(build_id=reference.get('build_id'),input_set_sha256=reference.get('input_set_sha256'),
                                          payload=None,error='evidence_unavailable'))
@@ -268,7 +268,7 @@ class CoverageReportStore:
             "lines": changed_lines,
         }
 
-    def _load_latest(self, cycle_id: str, *, defer_fixed_reference=False) -> Dict[str, object]:
+    def _load_latest(self, cycle_id: str, *, defer_fixed_reference=False, validated_graphs=None) -> Dict[str, object]:
         """Loads latest success, retrying once if its identity advances during the read."""
 
         cycle_id = self._normalize_uuid(cycle_id)
@@ -276,7 +276,7 @@ class CoverageReportStore:
         for attempt in range(2):
             identity = self._state_identity(state)
             try:
-                return self._load_state(cycle_id, state, defer_fixed_reference=defer_fixed_reference)
+                return self._load_state(cycle_id, state, defer_fixed_reference=defer_fixed_reference, validated_graphs=validated_graphs)
             except CoverageReportError:
                 if attempt != 0:
                     raise
@@ -306,7 +306,7 @@ class CoverageReportStore:
         )
 
     def _load_state(
-        self, cycle_id: str, state: Mapping[str, object], *, defer_fixed_reference=False
+        self, cycle_id: str, state: Mapping[str, object], *, defer_fixed_reference=False, validated_graphs=None
     ) -> Dict[str, object]:
         """Reads report identity and publication time from the selected immutable success."""
 
@@ -404,7 +404,7 @@ class CoverageReportStore:
                         # Only resolver discovery may defer external reads. Full
                         # report/file/snapshot readers retain their own validation.
                         return result
-                    raw = resolve(self,inputs,full=False)
+                    raw = resolve(self,inputs,full=False,validated_graphs=validated_graphs)
                     validate_evidence(self,cycle_dir,inputs,raw=raw)
                     if has_fixed_reference(inputs):
                         fixed_directory = raw['fixed_directory']

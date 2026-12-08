@@ -46,6 +46,22 @@ limit fails analysis and retains the previous success and accepted inputs rather
 than publishing reduced evidence. Legacy TSV capacity is unchanged. Decompression
 checks the declared total while reading bounded rows, including gzip EOF/CRC.
 
+## Byte binding for reusable MR proofs
+
+`rows(..., expected_physical=...)` is used only when the MR fixed reader may
+record an invocation-local logical proof. It hashes the exact bounded descriptor
+bytes that JSON parses, and hashes the underlying gzip bytes returned to the
+codec as they are read. Full physical EOF/size/SHA, including member headers,
+trailers and padding, must match completion before exhaustion can authorize a
+proof. Replacing either role for decoding and restoring it before a path rehash
+cannot grant success. Temporary plain fallback is forbidden in this mode.
+
+The small private stream wrapper belongs to this codec invocation; it stores only
+its input handle, digest/count and expected role. It is never a cached value.
+Default plain/gzip callers omit the optional roles and retain their complete
+physical-validation owner and existing logical checks. No storage-format change
+or global proof state is introduced. See [MR cold validation](android_mr_cold_validation.md).
+
 ## Durability and concurrency
 
 Compression uses gzip level 1 with an empty filename and fixed timestamp. A
