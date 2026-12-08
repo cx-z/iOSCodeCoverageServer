@@ -106,6 +106,12 @@ def validate(item, root, *, validated_graphs=None):
         raise ValueError('independent fixed dependency changed')
     if item['inputs'].get('independent_format') == FORMAT:
         validate_snapshots(json.loads((fixed['directory']/'source-index.json').read_bytes()),fixed['outputs'])
+    # Both policies pass the codec boundary: absent policy permits expanded raw,
+    # never a compact wrapper with otherwise valid physical completion bytes.
+    from .android_raw import load as load_raw
+    load_raw(directory/'line-evidence.json',item['inputs'],expected=item['completion']['outputs']['line-evidence.json'])
+    if file_identity(directory/'line-evidence.json') != item['completion']['outputs']['line-evidence.json']:
+        raise ValueError('independent raw changed during validation')
     if file_identity(directory/'complete.json') != item['reference']['completion']:
         raise ValueError('independent completion changed during validation')
 

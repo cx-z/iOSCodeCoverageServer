@@ -206,3 +206,11 @@ Independent/formal contracts, historical/source/MR facts, selection provenance
 and offline whole-dependency reproof are unchanged. Old publications are never
 rewritten. Paired helper source/install deployment is required; see
 [fixed storage](android_fixed_storage.md).
+
+New [raw contributor tables](android_raw_storage.md) keep the same cleanup closure and physical descriptor comparison. Non-Run policy mismatch remains incomparable. Complete selection validation proves every new raw index, identity, coordinate and logical field independently of any online view; candidate isolation and keeper/fixed rechecks remain unchanged.
+
+Candidate/keeper proof must also check raw bytes against an absent storage policy.
+A compact wrapper without `raw_storage` is unproven even when its entire physical
+SHA/size matches completion; it cannot authorize omission or offline deletion.
+Complete selection validation uses the raw codec for both declared and absent
+policies. Legacy expanded semantic duties and undecoded discovery stay unchanged.

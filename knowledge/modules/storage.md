@@ -188,3 +188,11 @@ fresh. Direct report/file, publication/replay/history and offline A07 omit this
 state and retain complete independent proof responsibilities. Identity, TOCTOU,
 consumer table and compatible rollback:
 [MR cold validation](../../docs/android_mr_cold_validation.md).
+
+`storage/android_raw.py` owns result-local contributor identity tables and the complete logical raw proof. New `inputs.raw_storage` is explicit; export/completion remain whole physical identities. Evidence, formal/history, replay and offline selection decode all facts before any MR-only residency reduction. See [raw storage](../../docs/android_raw_storage.md).
+
+Complete Android selection validation checks raw format/policy agreement for both
+explicit and absent `raw_storage`; physically bound compact bytes without policy
+cannot prove a keeper or candidate. Legacy expanded semantic duties remain, while
+metadata discovery stays undecoded. See the raw storage and independent cleanup
+contracts for the complete validation boundary.

@@ -278,3 +278,5 @@ history/dependency gates, using its actual changed source identity. The previous
 delta/2-only binary cannot consume delta/3 success pointers. No in-place migration,
 pointer rewrite, old-result unlink, service switch or cleanup is part of this
 source implementation.
+
+Canonical raw may additionally use [local contributor identities](android_raw_storage.md). The raw codec restores full ordered dictionaries before every delta version; delta/2,/3 missed-contributor positions and the formal complete logical proof retain their original semantics. current_inputs preserves raw_storage; complete physical export identities refer to the new real bytes.

@@ -47,7 +47,8 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
         sha = identity(inputs)
         counts = dict(changed_new_side=3,measurable=2,covered=1,uncovered=1,unknown=1,
             not_measurable=0,deleted_excluded=0,covered_with_inherited_evidence=0)
-        rows = json.loads((raw/'line-evidence.json').read_bytes())['lines']
+        from ioscoverage.storage.android_raw import load as load_raw
+        rows = load_raw(raw/'line-evidence.json',inputs,expected=inputs['current_raw']['export'])['lines']
         outputs = {'inputs.json':inputs,'commands.json':[],
             'formal-line-evidence.json':dict(lines=rows),
             'cumulative-line-coverage.json':dict(lines=[dict(row,repo_relative_path=row['path'],

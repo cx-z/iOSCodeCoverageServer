@@ -80,7 +80,8 @@ def load(store,cycle_id,reference, *, validated_graphs=None, line_coordinates=No
     if 'independent_format' in inputs or 'intermediate_storage' in inputs:
         validate_snapshots(index,fixed['outputs'])
     roots = {r['source_root_id'] for r in index['roots'] if r['kind'] == 'main'}
-    lines = json.loads((directory/'line-evidence.json').read_bytes())['lines']
+    from .android_raw import load as load_raw
+    lines = load_raw(directory/'line-evidence.json',inputs,expected=complete['outputs']['line-evidence.json'])['lines']
     main = {}
     for line in lines:
         if line['source_root_id'] not in roots:
@@ -96,7 +97,10 @@ def load(store,cycle_id,reference, *, validated_graphs=None, line_coordinates=No
         for (root,path,number),reason in verified_lines(json.loads((directory/'source-classification.json').read_bytes()),index,allow_legacy=True).items():
             if root in roots:
                 compiled[path,number] = reason
-    export_sha = file_identity(directory/'line-evidence.json')['sha256']
+    export = file_identity(directory/'line-evidence.json')
+    if export != complete['outputs']['line-evidence.json'] or file_identity(directory/'complete.json') != reference['completion']:
+        raise ValueError('Android raw changed during validation')
+    export_sha = export['sha256']
     updated_at = json.loads((directory/'summary.json').read_bytes())['completed_at']
     # Keep global duplicate, source/classification and terminal export checks
     # above this reduction, including for rows the current MR cannot query.

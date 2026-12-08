@@ -206,3 +206,5 @@ fresh. Direct report/file, publication/replay/history and offline A07 omit this
 state and retain complete independent proof responsibilities. Identity, TOCTOU,
 consumer table and compatible rollback:
 [MR cold validation](../../docs/android_mr_cold_validation.md).
+
+Raw table inputs decode complete ordered contributors and all additional raw fields before formal proof or A10 residency reduction. Discovery stays undecoded; Future/two-slot, warm/issued freeze and complete physical export provenance remain unchanged. Default complete readers retain all facts. See [raw storage](../../docs/android_raw_storage.md).

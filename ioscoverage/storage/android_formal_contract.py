@@ -144,6 +144,10 @@ def resolve(store, inputs, *, full=True, validated_graphs=None):
         if 'fixed_storage' not in actual:
             for _ in rows(fixed_directory/'engine/method-structure.tsv'):
                 pass
+    if 'raw_storage' in actual and inputs['formal_format'] not in DELTA_FORMATS:
+        # Expanded formal has no delta decoder to discharge the new raw proof.
+        from .android_raw import load as load_raw
+        load_raw(directory/'line-evidence.json',actual,expected=ref['export'])
     if file_identity(directory/'complete.json') != ref['completion']:
         raise ValueError('Android formal raw completion changed during validation')
     return dict(directory=directory,inputs=actual,completion=complete,reference=ref,

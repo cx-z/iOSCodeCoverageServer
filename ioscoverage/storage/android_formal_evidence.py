@@ -302,8 +302,8 @@ def load(store, directory, inputs, raw, *, expand=False):
     from .android_evidence import file_identity
     with (directory/OUTPUT).open('r',encoding='utf-8') as stream:
         document = json.load(stream,object_pairs_hook=_unique)
-    with (raw['directory']/'line-evidence.json').open('r',encoding='utf-8') as stream:
-        rows = json.load(stream)['lines']
+    from .android_raw import load as load_raw
+    rows = load_raw(raw['directory']/'line-evidence.json',raw['inputs'],expected=inputs['current_raw']['export'])['lines']
     result = decode(document,inputs,rows) if expand else validate(document,inputs,rows)
     if (file_identity(raw['directory']/'line-evidence.json') != inputs['current_raw']['export']
             or file_identity(raw['directory']/'complete.json') != inputs['current_raw']['completion']):

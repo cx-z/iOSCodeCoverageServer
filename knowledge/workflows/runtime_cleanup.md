@@ -161,3 +161,5 @@ protects the full current/history/previous/recovery/failed closure even without
 successful history contributions. Candidate/keeper/fixed reproof after isolation
 remains mandatory. Dependency duties and rollback are defined in the
 [formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
+
+New result-local raw tables retain the same whole-independent/fixed/current/history/recovery closure. Offline selection.validate proves the complete new raw logically as well as physically, independently of online state; post-isolation keeper/fixed rechecks remain mandatory. No migration or retention policy changes. See [raw storage](../../docs/android_raw_storage.md).

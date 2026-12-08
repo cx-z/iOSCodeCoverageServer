@@ -146,3 +146,5 @@ identity, first-failure stopping and the full schema-1 logical proof stay intact
 Each older format keeps its own strict roles. All delta versions retain full
 raw/history/fixed validation, including history without successful contributions.
 No producer-source identity is hidden to reuse an older raw/fixed object.
+
+Android compact raw requires its explicit `raw_storage` policy, strict whole-table/index/coordinate validation and a full schema-1 logical proof. Actual parser bytes must match the complete physical raw export; logical SHA never substitutes for export/completion. Delta missed-contributor ordering, full physical/source checks and legacy duties remain. See [raw storage](../docs/android_raw_storage.md).

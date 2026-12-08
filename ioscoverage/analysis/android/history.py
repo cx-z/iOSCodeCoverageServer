@@ -70,10 +70,12 @@ def inherit(bundle, evidence, structure_text, historical, metadata_text, exclusi
         for source in json.loads(old_bundle['source-index.json'])['files']:
             old_bundle[source['archive_path']] = (fixed/'source-snapshots'/source['sha256']).read_bytes()
         old_methods = methods(fixed/'engine/method-structure.tsv')
+        from ioscoverage.storage.android_raw import load as load_raw
+        old_raw = load_raw(directory/'line-evidence.json',inputs,expected=complete['outputs']['line-evidence.json'])
         old_origins = SourceOrigins(old_bundle,(fixed/'engine/class-metadata.tsv').read_text(),
-                                   json.loads((directory/'line-evidence.json').read_bytes()).get('instrumentation_exclusions',[]))
+                                   old_raw.get('instrumentation_exclusions',[]))
         bind(old_methods,old_origins)
-        old_lines = {(l['source_root_id'],l['path'],l['line']):l for l in json.loads((directory/'line-evidence.json').read_bytes())['lines']}
+        old_lines = {(l['source_root_id'],l['path'],l['line']):l for l in old_raw['lines']}
         from .renames import unique_paths
         renames = unique_paths(repository,entry['git_sha'],current_sha) if repository is not None else {}
         prepared.append((entry,old_methods,old_origins,old_lines,SourceCorrespondence(old_bundle,bundle,source_mapping,renames)))

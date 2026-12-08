@@ -212,3 +212,5 @@ Independent/formal contracts, historical/source/MR facts, selection provenance
 and offline whole-dependency reproof are unchanged. Old publications are never
 rewritten. Paired helper source/install deployment is required; see
 [fixed storage](android_fixed_storage.md).
+
+A separately versioned `inputs.raw_storage: android-raw-contributors/1` stores contributor identities locally within the same complete canonical raw. Absent policy retains expanded bytes. Full physical export SHA/size still cover the whole real object; decoded schema-1 facts have an additional complete logical proof. All consumers and rollback duties are specified in [raw storage](android_raw_storage.md).

@@ -115,6 +115,8 @@ class AndroidCycleAnalyzer:
             inputs['independent'] = independent
             # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
+            from ioscoverage.storage import android_raw
+            inputs['raw_storage'] = android_raw.FORMAT
             inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
             from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED_STORAGE
             inputs['fixed_storage'] = FIXED_STORAGE
@@ -147,6 +149,7 @@ class AndroidCycleAnalyzer:
                 sync_result(fixed['directory'])
                 if json.loads((final_cycle/'inputs.json').read_bytes()) != inputs:
                     raise ValueError('published Android independent input identity differs')
+                android_raw.load(final_cycle/'line-evidence.json',inputs,expected=complete['outputs']['line-evidence.json'])
                 sync_result(final_cycle)
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,json.loads((final_cycle/'summary.json').read_bytes()),True)
             if not independent and final_orchestration.exists():
@@ -201,7 +204,7 @@ class AndroidCycleAnalyzer:
                 write(staging / "commands.json",runner.records)
                 for name in ('source-index.json','class-index.json','build-chain.json'):
                     write(staging / name,json.loads(bundle[name]))
-                write(staging / "line-evidence.json",dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
+                android_raw.write(staging / "line-evidence.json",inputs,dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
                     instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
                 from .history import publish_snapshots
                 publish_snapshots(staging,bundle)
@@ -216,7 +219,8 @@ class AndroidCycleAnalyzer:
                     shutil.copyfile(raw['directory']/name,target)
                 # Canonical raw has the independent reader's capacity, not the
                 # report metadata limit; resolve already verified its full bytes.
-                evidence = json.loads((raw['directory']/'line-evidence.json').read_bytes())['lines']
+                evidence = android_raw.load(raw['directory']/'line-evidence.json',raw['inputs'],
+                    expected=raw['reference']['export'])['lines']
                 classification = store._load_json(staging/'source-classification.json')
                 bundle = {name:(raw['fixed_directory']/name).read_bytes() for name in
                           ('source-index.json','class-index.json','build-chain.json')}

@@ -254,3 +254,5 @@ publication, helper lookup, completed replay and history calls remain stateless
 and fully verify logical streams. Real changed fixed/formal contract and structure-codec SHA remain
 in toolchain policy sources and may require first-identity raw/fixed coexistence.
 See [MR cold validation](../../docs/android_mr_cold_validation.md).
+
+New independent raw publication uses `android-raw-contributors/1` under `inputs.raw_storage`. The local codec preserves full normalized fields and ordered contributors, while formal/history/full-source consumers receive the original complete dictionaries. Real codec/source policy identities enter new immutable inputs and fixed objects; no helper or algorithm changes. See [raw storage](../../docs/android_raw_storage.md).

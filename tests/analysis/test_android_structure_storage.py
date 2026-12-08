@@ -267,7 +267,11 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 with self.subTest(name=name,damage=damage):
                     self._assert_analyzer_publication_and_replay(damaged=(name,damage))
 
-    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False):
+    def test_raw_stream_failure_preserves_success_and_retry_recomputes_only_raw(self):
+        """An incomplete raw fsync cannot publish a completion or revoke old success."""
+        self._assert_analyzer_publication_and_replay(raw_stream_failure=True)
+
+    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False, raw_stream_failure=False):
         """Run publication/recovery with ordinary, oversized or failed-stream evidence."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
@@ -333,11 +337,23 @@ class AndroidStructureStorageTests(unittest.TestCase):
                         block = min(remaining,1024*1024)
                         output.write(b' '*block)
                         remaining -= block
+        from ioscoverage.storage.android_raw import write as raw_write,load as raw_load
+        def write_raw_output(path, inputs, value):
+            """Retain the capacity probe at the versioned raw writer boundary."""
+            raw_write(path,inputs,value)
+            if raw_size is not None:
+                with path.open('ab') as output:
+                    remaining = raw_size-path.stat().st_size
+                    while remaining > 0:
+                        block = min(remaining,1024*1024)
+                        output.write(b' '*block)
+                        remaining -= block
         with patch('ioscoverage.analysis.android.analyzer.toolchain.load', return_value=(Path('/fixture/java'),Path('/fixture/helper'),dict(jacoco_version='0.8.16'))), \
              patch('ioscoverage.analysis.android.analyzer.validate_bundle'), \
              patch('ioscoverage.analysis.android.analyzer.read_archive',return_value=bundle), \
              patch.object(config.__class__, 'project_repository',return_value=None), \
              patch('ioscoverage.analysis.android.analyzer.write',side_effect=write_output), \
+             patch('ioscoverage.storage.android_raw.write',side_effect=write_raw_output), \
              patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
              patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
             if damaged:
@@ -398,7 +414,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertIn(OUTPUT,formal_outputs)
             store = CoverageReportStore(self.root/'analysis',None)
             self.assertEqual(load_formal(store,formal_directory,formal_inputs,resolve(store,formal_inputs),expand=True)['lines'],
-                json.loads((independent.output_directory/'line-evidence.json').read_bytes())['lines'])
+                raw_load(independent.output_directory/'line-evidence.json',independent_inputs,
+                    expected=independent_outputs['line-evidence.json'])['lines'])
             helper_count = invoked.call_count
             self.assertEqual(helper_count,1)
             result = analyzer._analyze(snapshot)
@@ -418,6 +435,23 @@ class AndroidStructureStorageTests(unittest.TestCase):
             (late_dir/'payload.exec').write_bytes((run_dir/'payload.exec').read_bytes())
             later = dict(snapshot,runs=[run,dict(run,id=late_id,
                 metadata_json=encoded(late_metadata).decode(),metadata_sha256=identity(late_metadata))])
+            if raw_stream_failure:
+                from ioscoverage.storage import android_raw
+                original_write = android_raw.write
+                def fail_raw(*args):
+                    """Fail only this raw stream's final fsync, after complete serialization."""
+                    with patch.object(android_raw.os,'fsync',side_effect=OSError('injected raw fsync')):
+                        original_write(*args)
+                completed_before = set((self.root/'analysis/android-build').glob('*/*/*/complete.json'))
+                with patch.object(android_raw,'write',side_effect=fail_raw):
+                    with self.assertRaises(CycleAnalysisOrchestrationError) as failed_raw:
+                        analyzer.analyze(later)
+                self.assertIsInstance(failed_raw.exception.__cause__,OSError)
+                self.assertEqual(set((self.root/'analysis/android-build').glob('*/*/*/complete.json')),completed_before)
+                self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
+                self.assertEqual(file_identity(independent.output_directory/'complete.json'),old_completion)
+                self.assertEqual((late_dir/'payload.exec').read_bytes(),b'accepted immutable exec boundary')
+                self.assertTrue(list((self.root/'analysis/.failed').glob('*/line-evidence.json')))
             absent = dict(later,cycle=dict(snapshot['cycle'],head_sha='e'*40))
             with self.assertRaises(CycleAnalysisOrchestrationError) as failed:
                 analyzer.analyze(absent)

@@ -47,6 +47,8 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             self.inputs.update(fixed_storage=self.fixed_storage,structure_storage=GRAPH_FORMAT)
         if getattr(self,'intermediate_storage',None):
             self.inputs['intermediate_storage'] = self.intermediate_storage
+        if getattr(self,'raw_storage',None):
+            self.inputs['raw_storage'] = self.raw_storage
         self.snapshot = dict(cycles=[dict(id=self.cycle)],builds=[dict(id=self.build,cycle_id=self.cycle,
             manifest_json=json.dumps(manifest),manifest_sha256=identity(manifest),
             platform='android',coverage_engine='jacoco',artifact_state='ready')],runs=[],states=[])
@@ -122,12 +124,25 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
             dependency = lookup(CoverageReportStore(self.paths.analysis_dir,None),inputs)
             if dependency is not None:
                 values.pop('engine/method-structure.tsv')
+        if inputs.get('raw_storage'):
+            # Canonical normalize facts, rather than legacy permissive fixture fields.
+            raw = values['line-evidence.json']
+            raw.update(schema_version=1,coverage_engine='jacoco')
+            for row in raw['lines']:
+                for contributor in row['contributors']:
+                    contributor.pop('module_id')
+                    contributor.update(class_id='123',class_sha256='d'*64,smap_sha256=hashlib.sha256(b'').hexdigest())
+                if row['covered']+row['missed'] == 0:
+                    row['contributors'] = []
         values.update(changes or {})
         for name,value in values.items():
             path = staged/name
             path.parent.mkdir(parents=True,exist_ok=True)
             if isinstance(value,str):
                 path.write_text(value)
+            elif name == 'line-evidence.json' and inputs.get('raw_storage'):
+                from ioscoverage.storage.android_raw import write as write_raw
+                write_raw(path,inputs,value)
             else:
                 write(path,value)
         if inputs.get('structure_storage') and dependency is None:

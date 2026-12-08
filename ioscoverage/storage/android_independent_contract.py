@@ -14,6 +14,8 @@ def required_outputs(inputs):
     """Absent format means legacy full output; unknown contracts cannot prove reuse."""
     if 'independent_format' in inputs and inputs['independent_format'] != FORMAT:
         raise ValueError('unsupported Android independent format')
+    from .android_raw import policy
+    policy(inputs)
     required = RAW_OUTPUTS if 'independent_format' in inputs else LEGACY_OUTPUTS
     if 'intermediate_storage' in inputs:
         if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
