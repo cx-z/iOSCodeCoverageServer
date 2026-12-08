@@ -1,4 +1,4 @@
-# Android MR cold graph validation
+# Android MR cold validation and raw residency
 
 One `create_snapshot` invocation in the existing per-input Future/two cold slots
 may reuse a successfully exhausted **external fixed-object graph** proof. This is
@@ -6,6 +6,44 @@ an optional local set of immutable identity tuples, passed explicitly through
 report, selection, evidence and formal readers. It stores neither decoded rows
 nor mutable descriptors. It is never stored on a report store or resolver.
 Legacy local/plain graphs retain their original contracts and scans.
+
+## MR-only raw residency
+
+Within the same `create_snapshot` owner, analysis computes a per-Build historical
+coordinate superset using `MergeRequestPresentation.android_raw_coordinates`.
+It uses the original `_file_evidence` path/rename, complete-source and ambiguity
+mapping over the fixed MR refs. It does not use winners, Run counts, Build recency,
+current paths alone or new-side line numbers as historical identities.
+
+| Consumer | Accessed fields / coordinates | Identity and source binding | Full validation owner | Lifetime |
+| --- | --- | --- | --- | --- |
+| discovery / selection | all ordered refs, non-Run inputs, actual Runs and complete physical/derived facts | original Cycle/Build/input/completion/export and first-hit order | unchanged android_selection, including every reference/fixed edge | original cold owner; discovery remains undecoded |
+| coordinate planner | changed new-side paths/rows; full old/current Git blobs, fixed diff, one-to-one rename and verified historical coordinates | ready Build in Cycle, immutable Build Git SHA to exact MR head/base | analysis `_file_evidence` / `verified_line_mapping`; only a query bound, never evidence authorization | local map in one create_snapshot; absent Build entry means full raw |
+| independent loader | every raw row, global main-coordinate uniqueness, full index/classification maps, full physical inventory | original inputs, owner, completion/export, fixed roles, unique main root/module and sidecar source binding | unchanged full `load` checks, including final export hash and summary decode, before reduction | one full JSON transient per load, then only queried original row dictionaries |
+| Android projector | indexed `(historical_path, historical_line)`; covered/missed/state/root/line; full source bindings and compiled exclusions | original manifest/policy gates, exact source/current root/module binding and raw input/export provenance | original project / _line_evidence and four-state priority | evidence list until project returns; no cross-request state |
+| returned MR | all original coordinates, states/reasons/source/evidence and array ordering | original version/key and presentation ID algorithm | existing immutable snapshot / Future / two slots | original issued-view freeze, retry and eviction |
+| report/file, publication/recovery/history and A07 | complete raw and independent dependency duties | their own full physical/logical/owner proofs | omit MR-only coordinates; online state grants no deletion authority | unchanged independent consumers |
+
+`reports.get_mr_evidence(android_coordinates=...)` passes each Build's optional
+opaque coordinate set to `android_evidence.load(line_coordinates=...)`. Storage
+does no Git work. It parses every selected raw, checks every original main row
+and complete sidecar/source map, then reduces only the returned main index. Kept
+rows retain all original fields and contributors. Source bindings and compiled
+exclusions remain complete; ordinary calls return the full main index.
+
+Mapping failure leaves the affected Build unbounded. A current-diff/source
+failure leaves all Builds unbounded. The ordinary projector still runs and owns
+retry/unknown decisions. Empty/new/non-instrumented paths may yield an empty set;
+this never skips a candidate or any physical/logical validation. Root/module and
+exact-source gates remain in the original projector and are not implied by a
+coordinate. Immutable Git objects are read again by the projector; no mapping or
+decoded-raw cache is introduced. The existing post-validation filesystem TOCTOU
+boundary remains unchanged, as does A09's actual codec-byte first-proof binding.
+
+Single raw JSON expansion, complete classifications/source maps, full inventories,
+first fixed graph proofs and repeated raw parsing remain costs. This step changes
+simultaneous retained rows only; there is no decode reuse, candidate pruning,
+persistent index, format change, GC tuning or concurrency adjustment.
 
 ## Responsibility and identity
 
@@ -71,6 +109,15 @@ helper, candidate count, concurrency limit, timeout or retention change exists.
 
 ## Verification and measurement
 
+`tests/analysis/test_android_raw_coordinates.py` compares full versus bounded
+raw projection, including complete provenance, over the fixed-Git history cases.
+`tests/storage/test_android_raw_residency.py` exercises full/raw, local/external,
+default completeness, unqueried corruption/duplicate coordinates, source binding,
+post-inventory damage and repaired reads. `tests/server/test_android_raw_residency_owner.py`
+checks that planning and loading share the real cold owner and add no warm work.
+Existing resolver lifecycle, publication/recovery and nonempty offline cleanup
+tests remain independent regression gates.
+
 `tests/storage/test_android_cold_graph_proofs.py` covers shared Run-set/formal
 consumers, physical drift after hits, first-stream failure, replacement-then-restoration, post-stream drift,
 logical mismatch under new completion, separate input identities, mutable consumer
@@ -87,6 +134,16 @@ Network/discovery, wait time, nested phases, input preloading and snapshot encod
 must remain separately identified; nested durations cannot be added twice.
 
 ## Future switch and compatible rollback (not executed)
+
+For the raw-residency-only change, the compatible preceding reader is the one
+that already includes A09's bound first-codec proofs and all delta/1, /2 and /3
+readers. Removing only `android_coordinates`/`line_coordinates` plumbing and the
+analysis coordinate planner restores full residency without any stored-data
+change. Validate the rollback against the same retained completions and complete
+source APIs in isolation. Do not replace it with an older format-incomplete reader.
+This step changes no currently inventoried `toolchain.policy_sources` file; always
+compare the actual inventory before a future switch. Earlier source-epoch object
+coexistence gates remain independent and open until measured.
 
 Record the actual server checkout, runtime owner, adjacent helper source and
 verified installed manifest/jars/JDK. Preserve all accepted inputs, old successes,

@@ -336,10 +336,13 @@ class MergeRequestCoverageResolver:
             else:
                 definition = normalized.project
                 repository = self.gitlab_client.project_registry.repository(definition.project)
-                evidence = self.report_store.get_mr_evidence(cycle_id, report, independent, **validation)
+                presentation = MergeRequestPresentation(repository, definition, self.coverage_store)
+                residency = dict(android_coordinates=presentation.android_raw_coordinates(
+                    cycle_id, page_diff, dict.fromkeys(item['build_id'] for item in independent))) if android else {}
+                evidence = self.report_store.get_mr_evidence(cycle_id, report, independent, **validation, **residency)
                 try:
                     published = self.report_store.get_mr_report_snapshot(cycle_id, report, **validation)
-                    snapshot = MergeRequestPresentation(repository, definition, self.coverage_store).project(
+                    snapshot = presentation.project(
                         cycle_id, page_diff, evidence, {"build_id": report["current_build_id"],
                             **published})
                     if any(item.get('selection_retryable') for item in evidence):

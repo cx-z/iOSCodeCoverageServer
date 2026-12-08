@@ -155,11 +155,13 @@ class CoverageReportStore:
             selected.append(reference)
         return selected
 
-    def get_mr_evidence(self, cycle_id: str, report: Mapping[str, object], independent_references=(), *, validated_graphs=None):
+    def get_mr_evidence(self, cycle_id: str, report: Mapping[str, object], independent_references=(), *, validated_graphs=None, android_coordinates=None):
         """Selects and loads exports inside the resolver's shared cold computation.
 
         The orchestration is revalidated against the exact supplied report pointer.
         Returned payloads remain internal and never appear in a public response.
+        Optional Android coordinates bound residency only after full loading;
+        missing Build entries retain the complete default representation.
         """
 
         cycle_id = self._normalize_uuid(cycle_id)
@@ -170,7 +172,8 @@ class CoverageReportStore:
             evidence = []
             for reference in selected['references']:
                 try:
-                    evidence.append(load(self,cycle_id,reference,validated_graphs=validated_graphs))
+                    evidence.append(load(self,cycle_id,reference,validated_graphs=validated_graphs,
+                        line_coordinates=(android_coordinates or {}).get(reference['build_id'])))
                 except (CoverageReportError,OSError,ValueError,KeyError,TypeError):
                     evidence.append(dict(build_id=reference.get('build_id'),input_set_sha256=reference.get('input_set_sha256'),
                                          payload=None,error='evidence_unavailable'))

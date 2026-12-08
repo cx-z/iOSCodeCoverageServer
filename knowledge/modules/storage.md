@@ -4,6 +4,13 @@
 
 Persist stable Cycle/Build/Run metadata, platform users, hashed Sessions, and user-Cycle submission relations in SQLite; publish verified files atomically, maintain analysis-generation state, project immutable reports, and manage owner-only local tokens.
 
+Android MR cold owners may supply analysis-owned historical coordinates to
+`reports.get_mr_evidence` / `android_evidence.load`. Every original full result,
+global main-coordinate and source/classification check completes before reducing
+the returned raw main index. Kept row dictionaries remain whole; binding and
+classification maps stay complete. Default readers and offline consumers omit
+coordinates and retain full facts. No Git logic or decode cache belongs to storage.
+
 ## Non-responsibility
 
 No HTTP status selection, browser rendering, LLVM/Git analysis, or GitLab network calls.

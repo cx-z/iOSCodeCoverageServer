@@ -4,6 +4,13 @@
 
 Validate immutable registered inputs, run fixed Xcode 26.3 LLVM commands per Build, map the current Build to its fixed Git diff, conservatively accumulate unchanged historical regions, publish content-addressed evidence, and orchestrate all valid inputs for a Cycle.
 
+For Android MR residency, `mr_presentation.android_raw_coordinates` computes an
+owner-local historical-coordinate superset through the existing complete-source,
+rename and ambiguity mapping. Failed mappings retain full raw for that Build.
+The ordinary projector still owns all evidence/source gates and four-state
+priority; storage receives only opaque coordinates after analysis planning.
+See [MR cold validation](../../docs/android_mr_cold_validation.md).
+
 ## Non-responsibility
 
 No HTTP parsing, Run upload, schema migration, Token handling, Git checkout/worktree mutation, GitLab API, browser rendering, or cross-Build profile merge.

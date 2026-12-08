@@ -84,6 +84,46 @@ class MergeRequestPresentation:
 
         self.repository, self.definition, self.coverage_store = repository, definition, coverage_store
 
+    def android_raw_coordinates(self, cycle_id, diff, build_ids):
+        """Bound raw residency by full fixed-Git mappings, before loading any raw.
+
+        This is only a query superset, never an evidence or source-binding proof.
+        A failed mapping leaves that Build unbounded so the ordinary projector
+        retains its existing failure/retry decisions. Nothing outlives this owner.
+        """
+
+        coordinates = {}
+        self.retryable, self.rename_checks = False, {}
+        if not build_ids:
+            return coordinates
+        try:
+            current_diff = self._diff(diff['base_sha'], diff['head_sha'])
+            current = [(change, self.repository.source(diff['head_sha'], change.new_path))
+                       for change in current_diff if change.new_path and not change.binary
+                       and change.changed_new_lines and not is_non_instrumented_file(change.new_path)]
+        except LOCAL_ERRORS:
+            return coordinates
+        for build_id in build_ids:
+            try:
+                build = self.coverage_store.get_build(build_id)
+                if build['cycle_id'] != cycle_id or build['artifact_state'] != 'ready':
+                    continue
+                entry = dict(build=build, target_sha=diff['head_sha'],
+                    source=lambda path, sha=build['git_sha']: self.repository.source(sha, path),
+                    diff=self._diff(build['git_sha'], diff['head_sha']))
+                needed = set()
+                for change, source in current:
+                    mapped = self._file_evidence(change.new_path, source, entry)
+                    if mapped is None:
+                        raise ValueError('unbounded MR raw coordinates')
+                    if not mapped.get('new'):
+                        needed.update((mapped['path'], mapped['mapping'][number])
+                                      for number in change.changed_new_lines if number in mapped['mapping'])
+                coordinates[build_id] = frozenset(needed)
+            except LOCAL_ERRORS:
+                continue
+        return coordinates
+
     def project(self, cycle_id, diff, evidence, published=None):
         """Maps each independent Build directly to current code, never via the last MR."""
 

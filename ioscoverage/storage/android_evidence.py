@@ -53,8 +53,12 @@ def references(root,cycle_id):
     return result
 
 
-def load(store,cycle_id,reference, *, validated_graphs=None):
-    """Verify every output and source binding before exposing full same-Build hits."""
+def load(store,cycle_id,reference, *, validated_graphs=None, line_coordinates=None):
+    """Verify the full result before optionally bounding MR-only raw residency.
+
+    Coordinates are an analysis-owned query superset. Ordinary consumers omit
+    them and receive the complete main index; all validation runs in either case.
+    """
     build_id = store._normalize_uuid(reference['build_id'])
     sha = reference['input_set_sha256']
     if not store._is_sha256(sha):
@@ -92,6 +96,12 @@ def load(store,cycle_id,reference, *, validated_graphs=None):
         for (root,path,number),reason in verified_lines(json.loads((directory/'source-classification.json').read_bytes()),index,allow_legacy=True).items():
             if root in roots:
                 compiled[path,number] = reason
+    export_sha = file_identity(directory/'line-evidence.json')['sha256']
+    updated_at = json.loads((directory/'summary.json').read_bytes())['completed_at']
+    # Keep global duplicate, source/classification and terminal export checks
+    # above this reduction, including for rows the current MR cannot query.
+    if line_coordinates is not None:
+        main = {key:row for key,row in main.items() if key in line_coordinates}
     return dict(build_id=build_id,input_set_sha256=sha,inputs=inputs,
-        payload=dict(coverage_engine='jacoco',lines=main,source_bindings=bindings,compiled_exclusions=compiled),export_sha256=file_identity(directory/'line-evidence.json')['sha256'],
-        updated_at=json.loads((directory/'summary.json').read_bytes())['completed_at'])
+        payload=dict(coverage_engine='jacoco',lines=main,source_bindings=bindings,compiled_exclusions=compiled),
+        export_sha256=export_sha,updated_at=updated_at)
