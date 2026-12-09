@@ -280,3 +280,5 @@ pointer rewrite, old-result unlink, service switch or cleanup is part of this
 source implementation.
 
 Canonical raw may additionally use [local contributor identities](android_raw_storage.md). The raw codec restores full ordered dictionaries before every delta version; delta/2,/3 missed-contributor positions and the formal complete logical proof retain their original semantics. current_inputs preserves raw_storage; complete physical export identities refer to the new real bytes.
+
+`android-raw-sources/1` restores every row root/path and ordered contributor before formal decoding. Delta/1,/2,/3 and expanded formal retain their own semantics; positional missed-contributor identities and complete failed-attempt dependencies remain bound to the real whole raw export.

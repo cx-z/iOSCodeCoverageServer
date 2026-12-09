@@ -196,3 +196,7 @@ explicit and absent `raw_storage`; physically bound compact bytes without policy
 cannot prove a keeper or candidate. Legacy expanded semantic duties remain, while
 metadata discovery stays undecoded. See the raw storage and independent cleanup
 contracts for the complete validation boundary.
+
+`android-raw-sources/1` extends the result-local raw codec with exact root/path pairs and strict row references, alongside the unchanged contributor-only policy. Full readers and selection prove restored global coordinates and all logical fields before A10 reduction or A07 authorization. Discovery remains undecoded. See [raw storage](../../docs/android_raw_storage.md).
+
+Absent raw policy requires the original string source_root_id/path and integer line on every legacy row, independently of any format/table/reference marker. Full reader and candidate/keeper validation share this boundary; removing the reference itself cannot bypass it. Other legacy facts and extensions, including source_index on a row with complete coordinates, remain unchanged. Discovery stays undecoded.

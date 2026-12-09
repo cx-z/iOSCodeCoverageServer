@@ -201,3 +201,5 @@ remain stateless. See [cold validation](android_mr_cold_validation.md) for the
 identity/TOCTOU table, scope, tests and compatible rollback.
 
 Result-local [raw contributor tables](android_raw_storage.md) add an explicit raw_storage input policy. It remains part of the existing conservative non-Run fixed identity; first new source/policy objects can coexist with old fixed/raw objects. Fixed roles, byte comparison, publication, dependency protection and independent Java duties are unchanged.
+
+`android-raw-sources/1` is another explicit raw policy in the same conservative non-Run fixed identity. Real codec/analyzer source SHAs require new objects; source-table persistence does not change any fixed role or permit borrowing an older source epoch.

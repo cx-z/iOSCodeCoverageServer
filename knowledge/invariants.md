@@ -148,3 +148,5 @@ raw/history/fixed validation, including history without successful contributions
 No producer-source identity is hidden to reuse an older raw/fixed object.
 
 Android compact raw requires its explicit `raw_storage` policy, strict whole-table/index/coordinate validation and a full schema-1 logical proof. Actual parser bytes must match the complete physical raw export; logical SHA never substitutes for export/completion. Delta missed-contributor ordering, full physical/source checks and legacy duties remain. See [raw storage](../docs/android_raw_storage.md).
+
+Canonical Android raw input policy must match its physical version, including source-table and contributor-only compact formats. The source table never substitutes for fixed source/root/module ownership. Full physical export SHA/size and complete logical proof remain distinct; row extensions conflicting with the new reference role reject. See [raw storage](../docs/android_raw_storage.md).

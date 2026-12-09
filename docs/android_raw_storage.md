@@ -1,13 +1,14 @@
-# Canonical raw contributor identities
+# Canonical raw source and contributor identities
 
-New independent inputs add `raw_storage: android-raw-contributors/1`, orthogonal to
+New independent inputs add `raw_storage: android-raw-sources/1`. Existing
+`android-raw-contributors/1` remains a separate readable/writable contract, orthogonal to
 `independent_format: android-independent-raw/1`, fixed and intermediate policies.
 Absent raw policy retains expanded legacy JSON and its original duties. An unknown
 policy, a compact document without its policy, or expanded bytes under the compact
 policy rejects. This contract changes only the physical representation of one
 complete immutable raw export; no old result is migrated.
 
-## Format and exact facts
+## Contributor format and exact facts (`android-raw-contributors/1`)
 
 `storage/android_raw.py` owns encoding/decoding and complete logical proof.
 `line-evidence.json` remains uncompressed UTF-8 JSON. The wrapper has exactly:
@@ -36,6 +37,63 @@ New physical raw is bounded independently at 2 GiB; canonical expanded proof at
 4 GiB. Legacy raw retains its original capacity; ordinary metadata limits do not
 apply to either whole-Build raw reader. These are protocol capacities, not an
 assurance that arbitrary maximum-size inputs fit available process memory.
+
+## Source format and exact facts (`android-raw-sources/1`)
+
+This policy is explicit in `inputs.raw_storage` and requires raw/1 independent
+inputs. It retains the preceding wrapper, contributor table, occurrence facts,
+logical proof, raw metadata and schema version; the wrapper additionally requires
+exactly `sources`. Its physical `format` must equal the input policy. No sources
+role is accepted by the contributor-only format, and neither format can borrow
+the other's policy or an absent policy, even after physical completion rebinding.
+
+`sources` is an ordered result-local array of exactly `{source_root_id,path}`
+objects. Both original strings are retained byte-for-byte in JSON; root is nonempty
+and path obeys the original relative raw-coordinate rules. Only exact pair
+equality shares an entry. Same path in another root and another path in the same
+root remain distinct. Table order is first occurrence in the original line array,
+without sorting or coalescing that array. Empty raw requires an empty source table.
+Every table entry is validated, unique and used; first uses must be in table order.
+
+Each compact row replaces only `source_root_id` and `path` with `source_index`,
+a zero-based strict integer (never bool, float, negative or outside the table).
+Inline/reference mixtures and missing references reject. Absent input policy
+requires a legacy object with a line array and every row's original scalar
+coordinates: string source_root_id/path and integer line (not bool/float).
+The check is independent of format, table and reference markers: removing all
+markers cannot make an unreadable row prove either a candidate or keeper.
+A valid legacy row may retain any source_index extension alongside its complete
+original coordinates; other metadata, row facts and extensions remain verbatim.
+This is not a new legacy state/counter/contributor or path-normalization policy. All other row members
+retain their original values and JSON types, including `line`, state, counters,
+reason, `source`, extensions and ordered contributors. A pre-existing row member
+named `source_index` explicitly rejects encoding before the output is created;
+it is never overwritten. Such extensions remain supported by the older format.
+The `raw` metadata object may retain unrelated members named `sources` or
+`source_index`; they do not acquire wrapper or row-reference roles.
+
+Decoding restores original full row dictionaries and their order before checking
+global root/path/line uniqueness and the unchanged complete logical proof.
+Contributor identities, missed-contributor positions and occurrence facts are
+unchanged. Module/root/source SHA, class/probe, variant/application/process,
+original-line/method/SMAP, classifications, exclusions and external/failure facts
+retain their existing normalization, fixed-source and consuming proof owners.
+The source table supplies no independent ownership or source-binding authority.
+
+The same 2 GiB physical / 4 GiB logical budgets apply to both compact formats;
+the new source table, every reference and all metadata/proof bytes count toward
+the whole physical export. Legacy expanded capacity stays unchanged. Actual parser
+bytes, complete physical inventory, terminal drift checks, source/classification,
+A09 first graph byte binding and A10 full-validation-before-residency remain
+mandatory. The codec introduces no state beyond one invocation or decode cache.
+
+All consumers in the responsibility table below receive the same restored row
+shape. Only the local codec and the producer's explicit policy assignment change.
+Discovery still does not decode. Full `selection.validate` runs the same codec for
+candidate and keeper under every declared or absent policy, independently of any
+online proof; offline plan/apply retains full closure and post-isolation reproof.
+Formal expanded and delta/1,/2,/3 use their own original contracts, including
+positional missed-contributor binding. No old object is rewritten or migrated.
 
 ## Four different identities
 
@@ -99,11 +157,12 @@ source/MR/A07 in isolation; deploy reader and writer together and budget first
 epoch plus temporary storage. No SDK/helper rebuild or database migration is needed.
 No service switch, restart, upload, device, retention or cleanup action is implied.
 
-A compatible producer rollback removes only the new raw_storage assignment and
-uses the original expanded raw writer, while retaining this raw codec, all current
-readers/policy inventory and dependency protection. Its actual changed source
-identity publishes a fresh object. The exact preceding reader alone cannot read
-new compact success pointers; do not switch it onto them. Validate rollback in
+A compatible source-table producer rollback assigns `android-raw-contributors/1`
+and retains both codec versions, all current readers/policy inventory and dependency
+protection. A further expanded-writer rollback removes raw_storage and restores the
+expanded writer while keeping both readers. Its actual changed source
+identity publishes a fresh object. The exact contributor-only preceding reader cannot read source-table success
+pointers; do not switch it onto them. Validate rollback in
 isolation, preserve newer inputs, never rewrite published bytes/format/completion/
 source inventory or restore an old DB over later Runs. There is no old-result
 migration, in-place expansion, object pool or automatic retirement.

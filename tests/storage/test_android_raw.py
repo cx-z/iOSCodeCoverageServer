@@ -19,7 +19,7 @@ class AndroidRawCodecTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)/'raw.json'
-        self.inputs = dict(independent_format='android-independent-raw/1',raw_storage=codec.FORMAT)
+        self.inputs = dict(independent_format='android-independent-raw/1',raw_storage=getattr(self,'raw_storage',codec.FORMAT))
         c = dict(class_name='p/A',class_id='123',class_sha256='a'*64,method='f()V',
             smap_sha256='b'*64,original_line=7,covered=0,missed=2)
         self.raw = dict(schema_version=1,coverage_engine='jacoco',instrumentation_exclusions=['X'],
@@ -179,3 +179,29 @@ class AndroidRawCodecTests(unittest.TestCase):
             raw['lines'][-1][field] = value
             with self.subTest(field=field),self.assertRaises(ValueError):
                 codec.write(self.path,self.inputs,raw)
+
+    def test_legacy_coordinates_required_without_any_reference_marker(self):
+        """Complete readers and replacement proof require original scalar coordinates."""
+        valid = copy.deepcopy(self.raw)
+        valid['lines'][0]['source_index'] = {'extension':[None,True,1.0,'源码']}
+        self.assertIs(codec.decode(valid,{}),valid)
+        # Keep optional legacy metadata, counters, contributors and extensions verbatim.
+        minimal = dict(lines=[dict(source_root_id='main',path='A.java',line=1,
+            source_index=False,extension={'kept':None})],extension=['kept',1.0])
+        self.assertIs(codec.decode(minimal,{}),minimal)
+        self.assertEqual(codec.decode(dict(lines=[]),{}),dict(lines=[]))
+        for marker in (False,True):
+            for field in ('source_root_id','path','line'):
+                damaged = copy.deepcopy(valid)
+                damaged['lines'][-1].pop(field)
+                if marker:damaged['lines'][-1]['source_index'] = 0
+                with self.subTest(marker=marker,field=field),self.assertRaisesRegex(ValueError,'legacy raw coordinate'):
+                    codec.decode(damaged,{})
+        for field,value in (('source_root_id',[]),('source_root_id',None),('path',{}),
+                ('path',False),('line',[]),('line',True),('line',1.0)):
+            damaged = copy.deepcopy(valid);damaged['lines'][-1][field]=value
+            with self.subTest(field=field,value=value),self.assertRaisesRegex(ValueError,'legacy raw coordinate'):
+                codec.decode(damaged,{})
+        for damaged in (None,[],{},dict(lines={}),dict(lines=[None])):
+            with self.subTest(document=damaged),self.assertRaisesRegex(ValueError,'legacy raw coordinate'):
+                codec.decode(damaged,{})

@@ -214,3 +214,7 @@ A compact wrapper without `raw_storage` is unproven even when its entire physica
 SHA/size matches completion; it cannot authorize omission or offline deletion.
 Complete selection validation uses the raw codec for both declared and absent
 policies. Legacy expanded semantic duties and undecoded discovery stay unchanged.
+
+The same absent/mismatched-policy rejection applies to both `android-raw-contributors/1` and `android-raw-sources/1`. Rebinding complete physical SHA/size does not authorize a reader-incompatible candidate or keeper. Normal legacy and correctly declared compact replacement pairs retain nonempty apply support.
+
+Absent raw policy requires the original string source_root_id/path and integer line on every legacy row, independently of any format/table/reference marker. Full reader and candidate/keeper validation share this boundary; removing the reference itself cannot bypass it. Other legacy facts and extensions, including source_index on a row with complete coordinates, remain unchanged. Discovery stays undecoded.

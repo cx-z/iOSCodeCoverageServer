@@ -15,7 +15,7 @@ class AndroidRawTableReadTests(residency.AndroidRawResidencyTests):
         original = independent.AndroidIndependentCleanupTests.setUp
         def configured(fixture):
             if getattr(fixture,'independent_format',None):
-                fixture.raw_storage = android_raw.FORMAT
+                fixture.raw_storage = getattr(self,'raw_storage',android_raw.FORMAT)
             return original(fixture)
         self.addCleanup(patch.stopall)
         patch.object(independent.AndroidIndependentCleanupTests,'setUp',configured).start()

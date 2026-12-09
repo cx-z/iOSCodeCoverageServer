@@ -166,3 +166,5 @@ an old DB over newer accepted Runs, migrate results or retire objects. No switch
 restart, cleanup, commit, push or tag is performed by this source change.
 
 An orthogonal [raw storage contract](android_raw_storage.md) can encode contributor identities locally. The full raw codec validates all rows before the existing coordinate reduction; default readers still return complete dictionaries. No repeated-decode cache, wider coordinate scope or altered graph/Future/slot ownership is introduced.
+
+Both `android-raw-contributors/1` and `android-raw-sources/1` fully restore and prove the entire raw before A10 coordinate reduction. Source references add no proof reuse, decode cache, discovery work, candidate pruning or hot-view body scan.

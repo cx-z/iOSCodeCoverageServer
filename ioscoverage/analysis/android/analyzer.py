@@ -116,7 +116,7 @@ class AndroidCycleAnalyzer:
             # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
             from ioscoverage.storage import android_raw
-            inputs['raw_storage'] = android_raw.FORMAT
+            inputs['raw_storage'] = android_raw.SOURCE_FORMAT
             inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
             from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED_STORAGE
             inputs['fixed_storage'] = FIXED_STORAGE

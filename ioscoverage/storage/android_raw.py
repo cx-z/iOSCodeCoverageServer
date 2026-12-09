@@ -1,4 +1,4 @@
-"""Result-local contributor identities; complete raw facts remain ordered and lossless."""
+"""Result-local source and contributor identities; complete raw facts remain ordered and lossless."""
 
 import hashlib
 import json
@@ -9,6 +9,8 @@ from ioscoverage.analysis.android.publication import encoded
 
 
 FORMAT = 'android-raw-contributors/1'
+SOURCE_FORMAT = 'android-raw-sources/1'
+FORMATS = (FORMAT,SOURCE_FORMAT)
 IDENTITY_FIELDS = ('class_name','class_id','class_sha256','method','smap_sha256')
 FACT_FIELDS = ('original_line','covered','missed')
 # New representations have explicit independent physical and expanded budgets.
@@ -19,7 +21,7 @@ MAX_LOGICAL_BYTES = 4 * 1024**3
 
 def policy(inputs):
     """Absent policy means expanded legacy; never infer a new contract from bytes."""
-    if 'raw_storage' in inputs and (inputs['raw_storage'] != FORMAT
+    if 'raw_storage' in inputs and (inputs['raw_storage'] not in FORMATS
             or inputs.get('independent_format') != 'android-independent-raw/1'):
         raise ValueError('unsupported Android raw storage')
     return inputs.get('raw_storage')
@@ -130,27 +132,85 @@ def _table(rows):
     return table,indices
 
 
+def _source(value):
+    """Exactly one root/path identity; module/source ownership remains in fixed proof."""
+    if (not isinstance(value,dict) or set(value) != {'source_root_id','path'}
+            or not isinstance(value['source_root_id'],str) or not value['source_root_id']
+            or not isinstance(value['path'],str) or value['path'].startswith('/') or '\\' in value['path']
+            or any(p in ('','.','..') for p in value['path'].split('/'))):
+        raise ValueError('invalid Android raw source identity')
+    return value['source_root_id'],value['path']
+
+
+def _sources(rows):
+    """Share only exact row identities, in deterministic first-occurrence order."""
+    table,indices = [],{}
+    for row in rows:
+        if 'source_index' in row:
+            raise ValueError('Android raw source reference conflicts with original field')
+        value = {k:row[k] for k in ('source_root_id','path')}
+        key = _source(value)
+        if key not in indices:
+            indices[key] = len(table)
+            table.append(value)
+    return table,indices
+
+
+def _restore_sources(rows, table):
+    """Prove every source role and ordered index before full coordinate validation."""
+    if not isinstance(table,list):
+        raise ValueError('invalid Android raw source table')
+    keys = [_source(value) for value in table]
+    if len(set(keys)) != len(keys):
+        raise ValueError('duplicate Android raw source identity')
+    used = set()
+    for row in rows:
+        if (not isinstance(row,dict) or 'source_index' not in row
+                or {'source_root_id','path'} & row.keys()):
+            raise ValueError('invalid Android raw source reference role')
+        index = row['source_index']
+        if type(index) is not int or not 0 <= index < len(table):
+            raise ValueError('invalid Android raw source index')
+        if index not in used:
+            if index != len(used):
+                raise ValueError('Android source first-occurrence order differs')
+            used.add(index)
+        del row['source_index']
+        row.update(table[index])
+    if len(used) != len(table):
+        raise ValueError('unused Android raw source identity')
+
+
 def write(path, inputs, document):
     """Write only private staging; proof/table precede fsynced immutable publication."""
-    if policy(inputs) != FORMAT:
+    version = policy(inputs)
+    if version not in FORMATS:
         raise ValueError('Android raw writer requires explicit policy')
     metadata = _metadata(document)
     rows = document['lines']
     _coordinates(rows)
     table,indices = _table(rows)
+    sources,source_indices = _sources(rows) if version == SOURCE_FORMAT else (None,None)
     logical = _logical(metadata,rows)
     with path.open('xb') as output:
         # Canonical sorted wrapper keys; compact rows never duplicate the full list.
-        output.write(b'{"format":'+encoded(FORMAT)+b',"identities":'+_encoded(table)+b',"lines":[')
+        output.write(b'{"format":'+encoded(version)+b',"identities":'+_encoded(table)+b',"lines":[')
         for index,row in enumerate(rows):
             if index:
                 output.write(b',')
             contributors = [dict(identity=indices[tuple(c[k] for k in IDENTITY_FIELDS)],
                 **{k:c[k] for k in FACT_FIELDS}) for c in row['contributors']]
-            output.write(_encoded(dict(row,contributors=contributors)))
+            compact_row = dict(row,contributors=contributors)
+            if version == SOURCE_FORMAT:
+                compact_row['source_index'] = source_indices[row['source_root_id'],row['path']]
+                del compact_row['source_root_id'],compact_row['path']
+            output.write(_encoded(compact_row))
             if output.tell() > MAX_PHYSICAL_BYTES:
                 raise ValueError('Android raw physical capacity exceeded')
-        output.write(b'],"logical":'+encoded(logical)+b',"raw":'+_encoded(metadata)+b',"schema_version":1}\n')
+        output.write(b'],"logical":'+encoded(logical)+b',"raw":'+_encoded(metadata)+b',"schema_version":1')
+        if version == SOURCE_FORMAT:
+            output.write(b',"sources":'+_encoded(sources))
+        output.write(b'}\n')
         if output.tell() > MAX_PHYSICAL_BYTES:
             raise ValueError('Android raw physical capacity exceeded')
         output.flush()
@@ -159,12 +219,24 @@ def write(path, inputs, document):
 
 def decode(document, inputs):
     """Restore full independent dictionaries in place, preserving every array position."""
-    if policy(inputs) != FORMAT:
+    version = policy(inputs)
+    if version not in FORMATS:
         if isinstance(document,dict) and 'format' in document:
             raise ValueError('Android raw bytes lack their input policy')
+        if not isinstance(document,dict) or not isinstance(document.get('lines'),list):
+            raise ValueError('invalid Android legacy raw coordinates')
+        # Reader-required coordinates remain mandatory even after every compact
+        # marker/reference is removed. Other legacy fields/extensions stay verbatim.
+        for row in document['lines']:
+            if (not isinstance(row,dict) or not isinstance(row.get('source_root_id'),str)
+                    or not isinstance(row.get('path'),str) or type(row.get('line')) is not int):
+                raise ValueError('invalid Android legacy raw coordinate')
         return document
-    if (not isinstance(document,dict) or set(document) != {'format','identities','lines','logical','raw','schema_version'}
-            or document['format'] != FORMAT or type(document['schema_version']) is not int or document['schema_version'] != 1
+    fields = {'format','identities','lines','logical','raw','schema_version'}
+    if version == SOURCE_FORMAT:
+        fields.add('sources')
+    if (not isinstance(document,dict) or set(document) != fields
+            or document['format'] != version or type(document['schema_version']) is not int or document['schema_version'] != 1
             or not isinstance(document['identities'],list) or not isinstance(document['lines'],list)
             or not isinstance(document['raw'],dict) or 'lines' in document['raw']):
         raise ValueError('invalid Android raw table contract')
@@ -173,6 +245,8 @@ def decode(document, inputs):
     keys = [_identity(value) for value in table]
     if len(set(keys)) != len(keys):
         raise ValueError('duplicate Android contributor identity')
+    if version == SOURCE_FORMAT:
+        _restore_sources(rows,document['sources'])
     _coordinates(rows)
     used = set()
     for row in rows:
@@ -209,7 +283,7 @@ def load(path, inputs, *, expected=None):
             or type(expected['size']) is not int or expected['size'] < 0
             or not isinstance(expected['sha256'],str) or re.fullmatch('[0-9a-f]{64}',expected['sha256']) is None):
         raise ValueError('invalid Android raw export descriptor')
-    compact = policy(inputs) == FORMAT
+    compact = policy(inputs) in FORMATS
     if path.is_symlink() or not path.is_file():
         raise ValueError('unsafe Android raw export')
     with path.open('rb') as source:

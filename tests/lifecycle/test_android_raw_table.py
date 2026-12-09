@@ -1,6 +1,7 @@
 """Canonical raw tables preserve existing full lifecycle responsibilities."""
 
 import unittest
+import itertools
 from unittest.mock import patch
 
 from ioscoverage.storage import android_raw
@@ -15,7 +16,7 @@ class AndroidRawTableLifecycleTests(parent.AndroidFormalDeltaSharedTests):
         """Set policy before any fixture input, fixed object or completion is hashed."""
         original = independent.AndroidIndependentCleanupTests.setUp
         def configured(fixture):
-            fixture.raw_storage = android_raw.FORMAT
+            fixture.raw_storage = getattr(self,'raw_storage',android_raw.FORMAT)
             return original(fixture)
         self.addCleanup(patch.stopall)
         patch.object(independent.AndroidIndependentCleanupTests,'setUp',configured).start()
@@ -78,8 +79,10 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         from ioscoverage.storage.android_independent_contract import FORMAT
         from ioscoverage.storage.android_selection import metadata,selection,validate
         from ioscoverage.storage.reports import CoverageReportStore
-        for independent_format in (None,FORMAT):
-            with self.subTest(independent_format=independent_format):
+        for independent_format,raw_version,missing_format in itertools.product((None,FORMAT),android_raw.FORMATS,(False,True)):
+            if missing_format and raw_version != android_raw.SOURCE_FORMAT:
+                continue
+            with self.subTest(independent_format=independent_format,raw_version=raw_version,missing_format=missing_format):
                 fixture = self.fixture(independent_format)
                 root,cycle = fixture.paths.analysis_dir,fixture.cycle
                 store = CoverageReportStore(root,None)
@@ -104,15 +107,19 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
                     # Rebind the entire physical output to isolate policy agreement.
                     path.unlink()
                     android_raw.write(path,dict(inputs,independent_format=FORMAT,
-                        raw_storage=android_raw.FORMAT),raw)
+                        raw_storage=raw_version),raw)
+                    if missing_format:
+                        damaged = json.loads(path.read_bytes())
+                        damaged.pop('format')
+                        path.write_text(json.dumps(damaged))
                     complete = json.loads(saved[marker])
                     complete['outputs']['line-evidence.json'] = file_identity(path)
                     marker.write_text(json.dumps(complete))
                 refs = self.discovered(fixture)
                 for ref in refs:
-                    with self.assertRaisesRegex(ValueError,'lack their input policy'):
+                    with self.assertRaisesRegex(ValueError,'legacy raw coordinate' if missing_format else 'lack their input policy'):
                         load(store,cycle,ref)
-                    with self.assertRaisesRegex(ValueError,'lack their input policy'):
+                    with self.assertRaisesRegex(ValueError,'legacy raw coordinate' if missing_format else 'lack their input policy'):
                         validate(metadata(root,cycle,ref),root)
                 proof = selection(root,cycle,refs)
                 self.assertEqual(proof['references'],refs)
@@ -158,3 +165,130 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         self.assertGreater(fixture.cleaner.run(True,copy.deepcopy(plan))['released_bytes'],0)
         self.assertFalse(fixture.old.exists())
         self.assertEqual(load(store,fixture.cycle,fixture.refs()[0]),before[0])
+
+    def test_mismatched_compact_versions_block_candidate_keeper_and_apply(self):
+        """Rebinding physical SHA/size cannot grant authority across raw policy versions."""
+        import copy
+        import json
+        from ioscoverage.analysis.android.publication import file_identity
+        from ioscoverage.lifecycle.cleanup import RuntimeCleanupError
+        from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion
+        from ioscoverage.storage.android_evidence import load
+        from ioscoverage.storage.android_independent_contract import FORMAT
+        from ioscoverage.storage.android_selection import metadata,selection,validate
+        from ioscoverage.storage.reports import CoverageReportStore
+        for declared in android_raw.FORMATS:
+            with self.subTest(declared=declared):
+                fixture=self.fixture(FORMAT,declared)
+                root,cycle=fixture.paths.analysis_dir,fixture.cycle
+                store=CoverageReportStore(root,None)
+                prior=fixture.cleaner.run()
+                self.assertEqual(len(prior['candidates']),1)
+                saved={}
+                other=next(v for v in android_raw.FORMATS if v != declared)
+                for directory in (fixture.old,fixture.new):
+                    path,marker=directory/'line-evidence.json',directory/'complete.json'
+                    saved[path],saved[marker]=path.read_bytes(),marker.read_bytes()
+                    inputs=json.loads((directory/'inputs.json').read_bytes())
+                    raw=android_raw.load(path,inputs)
+                    path.unlink();android_raw.write(path,dict(inputs,raw_storage=other),raw)
+                    complete=json.loads(saved[marker]);complete['outputs']['line-evidence.json']=file_identity(path)
+                    marker.write_text(json.dumps(complete))
+                refs=self.discovered(fixture)
+                for ref in refs:
+                    with self.assertRaises(ValueError):load(store,cycle,ref)
+                    with self.assertRaises(ValueError):validate(metadata(root,cycle,ref),root)
+                proof=selection(root,cycle,refs)
+                self.assertTrue(proof['retryable']);self.assertFalse(proof['duplicates'])
+                plan=fixture.cleaner.run();self.assertFalse(plan['candidates'])
+                with patch.object(SecureRuntimeDeletion,'delete_tree',side_effect=AssertionError('unproven deletion')):
+                    self.assertEqual(fixture.cleaner.run(True,copy.deepcopy(plan))['released_bytes'],0)
+                    with self.assertRaises(RuntimeCleanupError):fixture.cleaner.run(True,copy.deepcopy(prior))
+                self.assertTrue(fixture.old.exists() and fixture.new.exists())
+                for path,data in saved.items():path.write_bytes(data)
+                plan=fixture.cleaner.run();self.assertEqual(len(plan['candidates']),1)
+                self.assertGreater(fixture.cleaner.run(True,copy.deepcopy(plan))['released_bytes'],0)
+                load(store,cycle,fixture.refs()[0])
+
+    def test_missing_legacy_coordinate_roles_block_candidate_keeper_and_apply(self):
+        """Removing policy, format AND references cannot authorize unreadable deletion."""
+        import copy
+        import hashlib
+        import json
+        from ioscoverage.analysis.android.publication import file_identity
+        from ioscoverage.lifecycle.cleanup import RuntimeCleanupError
+        from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion
+        from ioscoverage.storage.android_evidence import load
+        from ioscoverage.storage.android_independent_contract import FORMAT
+        from ioscoverage.storage.android_selection import metadata,selection,validate
+        from ioscoverage.storage.reports import CoverageReportStore
+        cases = ('neither','root_only','path_only','missing_line','mixed_last_row',
+            'extension_control')
+        for independent_format,case in itertools.product((None,FORMAT),cases):
+            with self.subTest(independent_format=independent_format,case=case):
+                fixture=self.fixture(independent_format)
+                root,cycle=fixture.paths.analysis_dir,fixture.cycle
+                store=CoverageReportStore(root,None)
+                previous=fixture.cleaner.run();self.assertEqual(len(previous['candidates']),1)
+                originals={};control=case=='extension_control'
+                for directory in (fixture.old,fixture.new):
+                    path,marker=directory/'line-evidence.json',directory/'complete.json'
+                    originals[path],originals[marker]=path.read_bytes(),marker.read_bytes()
+                    raw=json.loads(originals[path]);coordinates=[{k:r[k] for k in
+                        ('source_root_id','path','line')} for r in raw['lines']]
+                    if control:
+                        for row in raw['lines']:
+                            row['source_index']={'kept':[None,True,1.0,'源码']}
+                    else:
+                        raw.update(schema_version=1,coverage_engine='jacoco')
+                        for row in raw['lines']:
+                            for c in row['contributors']:
+                                c.pop('module_id');c.update(class_id='123',class_sha256='d'*64,
+                                    smap_sha256=hashlib.sha256(b'').hexdigest())
+                            if row['covered']+row['missed']==0:row['contributors']=[]
+                        inputs=json.loads((directory/'inputs.json').read_bytes())
+                        path.unlink();android_raw.write(path,dict(inputs,independent_format=FORMAT,
+                            raw_storage=android_raw.SOURCE_FORMAT),raw)
+                        raw=json.loads(path.read_bytes());raw.pop('format')
+                        for row,coordinate in zip(raw['lines'],coordinates):
+                            row.pop('source_index')
+                            if case in ('root_only','missing_line','mixed_last_row'):
+                                row['source_root_id']=coordinate['source_root_id']
+                            if case in ('path_only','missing_line','mixed_last_row'):
+                                row['path']=coordinate['path']
+                            if case=='missing_line':row.pop('line')
+                        if case=='mixed_last_row':raw['lines'][-1].pop('path')
+                    path.write_text(json.dumps(raw))
+                    complete=json.loads(originals[marker]);complete['outputs']['line-evidence.json']=file_identity(path)
+                    marker.write_text(json.dumps(complete))
+                refs=self.discovered(fixture)
+                for ref in refs:
+                    if control:
+                        value=load(store,cycle,ref)
+                        self.assertTrue(value['payload']['lines'])
+                        self.assertTrue(all(r['source_index']=={'kept':[None,True,1.0,'源码']}
+                            for r in value['payload']['lines'].values()))
+                        validate(metadata(root,cycle,ref),root)
+                    else:
+                        with self.assertRaisesRegex(ValueError,'legacy raw coordinate'):load(store,cycle,ref)
+                        with self.assertRaisesRegex(ValueError,'legacy raw coordinate'):
+                            validate(metadata(root,cycle,ref),root)
+                proof=selection(root,cycle,refs)
+                plan=fixture.cleaner.run()
+                if control:
+                    self.assertFalse(proof['retryable']);self.assertEqual(len(plan['candidates']),1)
+                    self.assertGreater(fixture.cleaner.run(True,copy.deepcopy(plan))['released_bytes'],0)
+                    load(store,cycle,fixture.refs()[0])
+                    continue
+                self.assertTrue(proof['retryable']);self.assertFalse(proof['duplicates'])
+                self.assertFalse(plan['candidates']);self.assertEqual(proof['references'],refs)
+                with patch.object(SecureRuntimeDeletion,'delete_tree',side_effect=AssertionError('unproven deletion')):
+                    self.assertEqual(fixture.cleaner.run(True,copy.deepcopy(plan))['released_bytes'],0)
+                    with self.assertRaises(RuntimeCleanupError) as rejected:
+                        fixture.cleaner.run(True,copy.deepcopy(previous))
+                self.assertEqual(rejected.exception.code,'android_plan_changed')
+                self.assertTrue(fixture.old.exists() and fixture.new.exists())
+                for path,data in originals.items():path.write_bytes(data)
+                repaired=fixture.cleaner.run();self.assertEqual(len(repaired['candidates']),1)
+                self.assertGreater(fixture.cleaner.run(True,copy.deepcopy(repaired))['released_bytes'],0)
+                self.assertFalse(fixture.old.exists());load(store,cycle,fixture.refs()[0])
