@@ -165,3 +165,5 @@ remains mandatory. Dependency duties and rollback are defined in the
 New result-local raw tables retain the same whole-independent/fixed/current/history/recovery closure. Offline selection.validate proves the complete new raw logically as well as physically, independently of online state; post-isolation keeper/fixed rechecks remain mandatory. No migration or retention policy changes. See [raw storage](../../docs/android_raw_storage.md).
 
 Both compact raw policies, including `android-raw-sources/1`, require policy/bytes agreement in stateless candidate and keeper proof. Complete physical rebinding cannot bypass that codec check or offline dependency/post-isolation validation. See [raw storage](../../docs/android_raw_storage.md).
+
+The class-table policy `android-raw-classes/1` retains complete raw/fixed/current/history/recovery closure. Offline candidate/keeper proof validates every new table/reference and the complete restored logical document, with original stale-plan and post-isolation rechecks. No online proof authorizes deletion. See [raw storage](../../docs/android_raw_storage.md).

@@ -80,7 +80,7 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         from ioscoverage.storage.android_selection import metadata,selection,validate
         from ioscoverage.storage.reports import CoverageReportStore
         for independent_format,raw_version,missing_format in itertools.product((None,FORMAT),android_raw.FORMATS,(False,True)):
-            if missing_format and raw_version != android_raw.SOURCE_FORMAT:
+            if missing_format and raw_version == android_raw.FORMAT:
                 continue
             with self.subTest(independent_format=independent_format,raw_version=raw_version,missing_format=missing_format):
                 fixture = self.fixture(independent_format)
@@ -177,15 +177,14 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         from ioscoverage.storage.android_independent_contract import FORMAT
         from ioscoverage.storage.android_selection import metadata,selection,validate
         from ioscoverage.storage.reports import CoverageReportStore
-        for declared in android_raw.FORMATS:
-            with self.subTest(declared=declared):
+        for declared,other in itertools.permutations(android_raw.FORMATS,2):
+            with self.subTest(declared=declared,physical=other):
                 fixture=self.fixture(FORMAT,declared)
                 root,cycle=fixture.paths.analysis_dir,fixture.cycle
                 store=CoverageReportStore(root,None)
                 prior=fixture.cleaner.run()
                 self.assertEqual(len(prior['candidates']),1)
                 saved={}
-                other=next(v for v in android_raw.FORMATS if v != declared)
                 for directory in (fixture.old,fixture.new):
                     path,marker=directory/'line-evidence.json',directory/'complete.json'
                     saved[path],saved[marker]=path.read_bytes(),marker.read_bytes()
@@ -224,8 +223,9 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         from ioscoverage.storage.reports import CoverageReportStore
         cases = ('neither','root_only','path_only','missing_line','mixed_last_row',
             'extension_control')
-        for independent_format,case in itertools.product((None,FORMAT),cases):
-            with self.subTest(independent_format=independent_format,case=case):
+        for independent_format,case,version in itertools.product((None,FORMAT),cases,
+                (android_raw.SOURCE_FORMAT,android_raw.CLASS_FORMAT)):
+            with self.subTest(independent_format=independent_format,case=case,version=version):
                 fixture=self.fixture(independent_format)
                 root,cycle=fixture.paths.analysis_dir,fixture.cycle
                 store=CoverageReportStore(root,None)
@@ -248,7 +248,7 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
                             if row['covered']+row['missed']==0:row['contributors']=[]
                         inputs=json.loads((directory/'inputs.json').read_bytes())
                         path.unlink();android_raw.write(path,dict(inputs,independent_format=FORMAT,
-                            raw_storage=android_raw.SOURCE_FORMAT),raw)
+                            raw_storage=version),raw)
                         raw=json.loads(path.read_bytes());raw.pop('format')
                         for row,coordinate in zip(raw['lines'],coordinates):
                             row.pop('source_index')

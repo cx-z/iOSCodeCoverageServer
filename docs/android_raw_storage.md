@@ -1,7 +1,8 @@
-# Canonical raw source and contributor identities
+# Canonical raw class, source and contributor identities
 
-New independent inputs add `raw_storage: android-raw-sources/1`. Existing
-`android-raw-contributors/1` remains a separate readable/writable contract, orthogonal to
+New independent inputs add `raw_storage: android-raw-classes/1`. Existing
+`android-raw-sources/1` and
+`android-raw-contributors/1` remain separate readable/writable contracts, orthogonal to
 `independent_format: android-independent-raw/1`, fixed and intermediate policies.
 Absent raw policy retains expanded legacy JSON and its original duties. An unknown
 policy, a compact document without its policy, or expanded bytes under the compact
@@ -89,11 +90,72 @@ mandatory. The codec introduces no state beyond one invocation or decode cache.
 
 All consumers in the responsibility table below receive the same restored row
 shape. Only the local codec and the producer's explicit policy assignment change.
+Class factoring restores the original ordered five-field identity table before
+any consumer sees it; each method and occurrence fact remains in its original slot.
 Discovery still does not decode. Full `selection.validate` runs the same codec for
 candidate and keeper under every declared or absent policy, independently of any
 online proof; offline plan/apply retains full closure and post-isolation reproof.
 Formal expanded and delta/1,/2,/3 use their own original contracts, including
 positional missed-contributor binding. No old object is rewritten or migrated.
+
+## Class format and exact facts (`android-raw-classes/1`)
+
+This separate input policy requires raw/1 independent inputs. It retains the source
+format's exact source table, row source references, ordered contributor occurrence
+references, raw metadata and complete logical proof. Its wrapper has exactly
+`classes`, `format`, `identities`, `lines`, `logical`, `raw`, `schema_version`,
+`sources`; physical `format` must equal input `raw_storage`. Expanded legacy,
+contributor-only and source-only formats retain their own unchanged interpretation
+and bytes. New/old policy/role mixtures reject, including missing policy after full
+physical completion rebinding. Discovery still does not decode.
+
+`classes` is a result-local ordered array of exactly `class_name`, `class_id`,
+`class_sha256`, `smap_sha256`. All are original nonempty strings; both SHA fields
+retain lowercase 64-hex validation and class IDs are never converted to numbers.
+Only equality of all four typed values shares an entry. A same-name class with a
+different ID, class SHA or SMAP SHA cannot share; different names cannot share
+even with equal other fields. Method is deliberately excluded from this table.
+
+Each existing contributor identity entry now has exactly `class_index` and its
+own original nonempty string `method`. No method table, method normalization or
+additional occurrence index is introduced. Contributor identities keep their
+original sequence and are still unique by the full restored five fields. The
+class array follows first use in that identity sequence; neither identities,
+lines nor contributor occurrences are reordered. Every class is fully validated,
+unique and used, and first uses must be in class-table order. Empty identities
+require an empty class table. Class indices reject bool, float, null, strings,
+negative and out-of-range values. Missing/inline/extra identity roles, duplicate
+or unused classes and semantically equivalent reordered tables reject.
+
+The decoder restores the complete identity table before original identity-use,
+first-occurrence and occurrence checks. It then restores every full contributor
+with its own method, original_line, covered and missed, preserving array positions,
+including missed-contributor slots used by formal delta/1,/2,/3. Source roles,
+restored global coordinate uniqueness and complete logical proof still run over
+the entire Build, including external and unqueried rows. A class reference is no
+substitute for fixed source/root/module, class/probe, SMAP or history ownership.
+
+The existing exact contributor-field contract explicitly rejects a `class_index`
+(or other unsupported) contributor extension before creating output; it cannot
+be overwritten. Unrelated metadata or line extensions named `classes` or
+`class_index` retain their original JSON values and types because they do not
+occupy the identity reference role. The existing source_index row-conflict check
+also applies. No supported original field is silently discarded.
+
+Both 2 GiB physical and 4 GiB expanded-proof capacities remain. The entire class
+table, every reference, method, source role, metadata, version and proof byte count
+toward the physical export. Ordinary metadata bounds do not apply to this
+whole-Build raw. Actual parser-byte binding, final raw/completion rechecks, A09
+first graph-byte proof, A10 full validation before residency reduction, Future/two
+slots and stateless offline candidate/keeper proof are unchanged. New class data
+and restoration dictionaries belong to one codec invocation; no cache or pool
+survives it. Failure cannot seed a reusable proof.
+
+The producer selects this policy using its actual changed analyzer/codec source
+inventory. It publishes a real new fixed/raw/formal epoch, including real input,
+completion and entire export SHA/size. First-epoch coexistence must include every
+native role and diagnostic; same-fact codec savings are a separate comparison.
+There is no migration, production reclamation or retagging of old identities.
 
 ## Four different identities
 
@@ -157,10 +219,13 @@ source/MR/A07 in isolation; deploy reader and writer together and budget first
 epoch plus temporary storage. No SDK/helper rebuild or database migration is needed.
 No service switch, restart, upload, device, retention or cleanup action is implied.
 
-A compatible source-table producer rollback assigns `android-raw-contributors/1`
-and retains both codec versions, all current readers/policy inventory and dependency
+The exact preceding sources/1 reader cannot read classes/1 success pointers.
+A compatible class-table producer rollback assigns `android-raw-sources/1` and
+retains all three compact readers, policy/coordinate checks and dependency duties.
+A further source-table producer rollback assigns `android-raw-contributors/1`
+and retains all codec versions, all current readers/policy inventory and dependency
 protection. A further expanded-writer rollback removes raw_storage and restores the
-expanded writer while keeping both readers. Its actual changed source
+expanded writer while keeping all readers. Its actual changed source
 identity publishes a fresh object. The exact contributor-only preceding reader cannot read source-table success
 pointers; do not switch it onto them. Validate rollback in
 isolation, preserve newer inputs, never rewrite published bytes/format/completion/

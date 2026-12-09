@@ -210,3 +210,5 @@ consumer table and compatible rollback:
 Raw table inputs decode complete ordered contributors and all additional raw fields before formal proof or A10 residency reduction. Discovery stays undecoded; Future/two-slot, warm/issued freeze and complete physical export provenance remain unchanged. Default complete readers retain all facts. See [raw storage](../../docs/android_raw_storage.md).
 
 Android source-table raw is fully restored and globally validated through the existing raw codec before MR residency reduction or formal evidence decoding. Existing discovery/Future/two-slot/frozen-view and missed-contributor positional contracts remain unchanged. See [raw storage](../../docs/android_raw_storage.md).
+
+`android-raw-classes/1` restores complete contributor identities/methods and ordered occurrence facts before any report, formal delta or MR residency projection. Raw-complete export provenance remains the entire physical file; discovery/hot/issued ownership and full-source API duties do not change. See [raw storage](../../docs/android_raw_storage.md).

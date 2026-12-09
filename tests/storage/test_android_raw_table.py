@@ -34,7 +34,7 @@ class AndroidRawTableReadTests(residency.AndroidRawResidencyTests):
             bad = copy.deepcopy(document)
             bad['lines'][0]['contributors'][0]['identity'] = index
             cases.append(bad)
-        bad = copy.deepcopy(document);bad['identities'][-1].pop('smap_sha256');cases.append(bad)
+        bad = copy.deepcopy(document);bad['classes' if 'classes' in bad else 'identities'][-1].pop('smap_sha256');cases.append(bad)
         for bad in cases:
             path.write_text(json.dumps(bad))
             complete = json.loads(completion)

@@ -216,3 +216,5 @@ rewritten. Paired helper source/install deployment is required; see
 A separately versioned `inputs.raw_storage: android-raw-contributors/1` stores contributor identities locally within the same complete canonical raw. Absent policy retains expanded bytes. Full physical export SHA/size still cover the whole real object; decoded schema-1 facts have an additional complete logical proof. All consumers and rollback duties are specified in [raw storage](android_raw_storage.md).
 
 `android-raw-sources/1` additionally shares exact row root/path pairs within one raw export; both compact versions retain complete logical restoration, actual export-byte binding and original independent duties.
+
+Canonical raw may additionally use `android-raw-classes/1`: the local codec restores all original contributor identities/methods and occurrence positions before consumption. Exact input, whole physical completion/export, source/fixed duties and all legacy formats remain unchanged. See [raw storage](android_raw_storage.md).

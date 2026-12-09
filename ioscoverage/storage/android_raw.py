@@ -1,4 +1,4 @@
-"""Result-local source and contributor identities; complete raw facts remain ordered and lossless."""
+"""Result-local class, source and contributor identities; complete raw facts remain ordered and lossless."""
 
 import hashlib
 import json
@@ -10,7 +10,9 @@ from ioscoverage.analysis.android.publication import encoded
 
 FORMAT = 'android-raw-contributors/1'
 SOURCE_FORMAT = 'android-raw-sources/1'
-FORMATS = (FORMAT,SOURCE_FORMAT)
+CLASS_FORMAT = 'android-raw-classes/1'
+FORMATS = (FORMAT,SOURCE_FORMAT,CLASS_FORMAT)
+CLASS_FIELDS = ('class_name','class_id','class_sha256','smap_sha256')
 IDENTITY_FIELDS = ('class_name','class_id','class_sha256','method','smap_sha256')
 FACT_FIELDS = ('original_line','covered','missed')
 # New representations have explicit independent physical and expanded budgets.
@@ -181,6 +183,51 @@ def _restore_sources(rows, table):
         raise ValueError('unused Android raw source identity')
 
 
+def _class(value):
+    """Share only the complete typed class binding; method remains in each identity."""
+    if (not isinstance(value,dict) or set(value) != set(CLASS_FIELDS)
+            or any(not isinstance(value[k],str) or not value[k] for k in CLASS_FIELDS)
+            or any(re.fullmatch('[0-9a-f]{64}',value[k]) is None for k in ('class_sha256','smap_sha256'))):
+        raise ValueError('invalid Android raw class identity')
+    return tuple(value[k] for k in CLASS_FIELDS)
+
+
+def _classes(identities):
+    """Factor validated contributor identities in their original first-use order."""
+    table,indices,compact = [],{},[]
+    for identity in identities:
+        key = tuple(identity[k] for k in CLASS_FIELDS)
+        if key not in indices:
+            indices[key] = len(table)
+            table.append({k:identity[k] for k in CLASS_FIELDS})
+        compact.append(dict(class_index=indices[key],method=identity['method']))
+    return table,compact
+
+
+def _restore_classes(identities, table):
+    """Validate every class and reference, then restore the ordered identity table."""
+    if not isinstance(table,list):
+        raise ValueError('invalid Android raw class table')
+    keys = [_class(value) for value in table]
+    if len(set(keys)) != len(keys):
+        raise ValueError('duplicate Android raw class identity')
+    used,restored = set(),[]
+    for value in identities:
+        if not isinstance(value,dict) or set(value) != {'class_index','method'}:
+            raise ValueError('invalid Android raw class reference role')
+        index = value['class_index']
+        if type(index) is not int or not 0 <= index < len(table):
+            raise ValueError('invalid Android raw class index')
+        if index not in used:
+            if index != len(used):
+                raise ValueError('Android class first-occurrence order differs')
+            used.add(index)
+        restored.append(dict(table[index],method=value['method']))
+    if len(used) != len(table):
+        raise ValueError('unused Android raw class identity')
+    return restored
+
+
 def write(path, inputs, document):
     """Write only private staging; proof/table precede fsynced immutable publication."""
     version = policy(inputs)
@@ -190,25 +237,29 @@ def write(path, inputs, document):
     rows = document['lines']
     _coordinates(rows)
     table,indices = _table(rows)
-    sources,source_indices = _sources(rows) if version == SOURCE_FORMAT else (None,None)
+    sources,source_indices = _sources(rows) if version in (SOURCE_FORMAT,CLASS_FORMAT) else (None,None)
+    classes,stored_table = _classes(table) if version == CLASS_FORMAT else (None,table)
     logical = _logical(metadata,rows)
     with path.open('xb') as output:
         # Canonical sorted wrapper keys; compact rows never duplicate the full list.
-        output.write(b'{"format":'+encoded(version)+b',"identities":'+_encoded(table)+b',"lines":[')
+        output.write(b'{')
+        if version == CLASS_FORMAT:
+            output.write(b'"classes":'+_encoded(classes)+b',')
+        output.write(b'"format":'+encoded(version)+b',"identities":'+_encoded(stored_table)+b',"lines":[')
         for index,row in enumerate(rows):
             if index:
                 output.write(b',')
             contributors = [dict(identity=indices[tuple(c[k] for k in IDENTITY_FIELDS)],
                 **{k:c[k] for k in FACT_FIELDS}) for c in row['contributors']]
             compact_row = dict(row,contributors=contributors)
-            if version == SOURCE_FORMAT:
+            if version in (SOURCE_FORMAT,CLASS_FORMAT):
                 compact_row['source_index'] = source_indices[row['source_root_id'],row['path']]
                 del compact_row['source_root_id'],compact_row['path']
             output.write(_encoded(compact_row))
             if output.tell() > MAX_PHYSICAL_BYTES:
                 raise ValueError('Android raw physical capacity exceeded')
         output.write(b'],"logical":'+encoded(logical)+b',"raw":'+_encoded(metadata)+b',"schema_version":1')
-        if version == SOURCE_FORMAT:
+        if version in (SOURCE_FORMAT,CLASS_FORMAT):
             output.write(b',"sources":'+_encoded(sources))
         output.write(b'}\n')
         if output.tell() > MAX_PHYSICAL_BYTES:
@@ -233,8 +284,10 @@ def decode(document, inputs):
                 raise ValueError('invalid Android legacy raw coordinate')
         return document
     fields = {'format','identities','lines','logical','raw','schema_version'}
-    if version == SOURCE_FORMAT:
+    if version in (SOURCE_FORMAT,CLASS_FORMAT):
         fields.add('sources')
+    if version == CLASS_FORMAT:
+        fields.add('classes')
     if (not isinstance(document,dict) or set(document) != fields
             or document['format'] != version or type(document['schema_version']) is not int or document['schema_version'] != 1
             or not isinstance(document['identities'],list) or not isinstance(document['lines'],list)
@@ -242,10 +295,12 @@ def decode(document, inputs):
         raise ValueError('invalid Android raw table contract')
     rows,table = document['lines'],document['identities']
     metadata = _metadata(dict(document['raw'],lines=rows))
+    if version == CLASS_FORMAT:
+        table = _restore_classes(table,document['classes'])
     keys = [_identity(value) for value in table]
     if len(set(keys)) != len(keys):
         raise ValueError('duplicate Android contributor identity')
-    if version == SOURCE_FORMAT:
+    if version in (SOURCE_FORMAT,CLASS_FORMAT):
         _restore_sources(rows,document['sources'])
     _coordinates(rows)
     used = set()

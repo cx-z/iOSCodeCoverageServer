@@ -70,7 +70,7 @@ class AndroidRawCodecTests(unittest.TestCase):
                        dict(raw=dict(original['raw'],lines=[])),dict(logical={'size':True,'sha256':'a'*64})):
             mutations.append(dict(original,**change))
         for key in codec.IDENTITY_FIELDS:
-            bad = copy.deepcopy(original);bad['identities'][-1].pop(key);mutations.append(bad)
+            bad = copy.deepcopy(original);bad['classes' if 'classes' in bad and key in codec.CLASS_FIELDS else 'identities'][-1].pop(key);mutations.append(bad)
         bad = copy.deepcopy(original);bad['identities'].append(dict(bad['identities'][0]));mutations.append(bad)
         bad = copy.deepcopy(original);bad['identities'].append(dict(bad['identities'][0],class_id='unused'));mutations.append(bad)
         for key,value in (('covered',True),('original_line',0),('original_line',-1),('missed',1.0),('class_name','inline')):

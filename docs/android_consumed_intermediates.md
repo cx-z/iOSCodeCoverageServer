@@ -81,3 +81,5 @@ Independent/formal contracts, historical/source/MR facts, selection provenance
 and offline whole-dependency reproof are unchanged. Old publications are never
 rewritten. Paired helper source/install deployment is required; see
 [fixed storage](android_fixed_storage.md).
+
+The orthogonal `android-raw-classes/1` policy changes only local raw identity representation. Consumption, intermediate pruning and retained merged-exec duties remain unchanged; source/policy/input identities remain real. See [raw storage](android_raw_storage.md).
