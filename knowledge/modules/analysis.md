@@ -245,7 +245,10 @@ full independent/fixed dependency before publication, replay or recovery success
 Delta/3 streams compact fixed rejections through `android_formal_evidence.write`
 while preserving complete successful proofs and inheritance order. Publication,
 replay and recovery validate all declared history dependencies across supported
-formats. Encoding, source identities and rollback are defined in the
+formats. Existing-orchestration replay re-fsyncs both fully validated formal and
+orchestration files/directories and ancestry before success; a prior completed
+rename cannot bypass a failed sync. Errors preserve prior success and permit
+exact replay retry without rewriting published outputs. Encoding, source identities and rollback are defined in the
 [formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
 
 
@@ -255,8 +258,10 @@ and fully verify logical streams. Real changed fixed/formal contract and structu
 in toolchain policy sources and may require first-identity raw/fixed coexistence.
 See [MR cold validation](../../docs/android_mr_cold_validation.md).
 
-New independent raw publication uses `android-raw-contributors/1` under `inputs.raw_storage`. The local codec preserves full normalized fields and ordered contributors, while formal/history/full-source consumers receive the original complete dictionaries. Real codec/source policy identities enter new immutable inputs and fixed objects; no helper or algorithm changes. See [raw storage](../../docs/android_raw_storage.md).
+Independent raw publication supports `android-raw-contributors/1` under `inputs.raw_storage`. The local codec preserves full normalized fields and ordered contributors, while formal/history/full-source consumers receive the original complete dictionaries. Real codec/source policy identities enter new immutable inputs and fixed objects; no helper or algorithm changes. See [raw storage](../../docs/android_raw_storage.md).
 
-Canonical raw source/contributor tables are result-local and versioned. `storage/android_raw.py` restores full ordered rows before formal/history/build-source consumers; the producer explicitly declares the new source policy. Source-index/fixed ownership, normalization and historical algorithms remain unchanged. See [raw storage](../../docs/android_raw_storage.md).
+Canonical raw source/contributor tables are result-local and versioned. `storage/android_raw.py` restores full ordered rows before formal/history/build-source consumers; the producer explicitly declares the selected raw policy. Source-index/fixed ownership, normalization and historical algorithms remain unchanged. See [raw storage](../../docs/android_raw_storage.md).
 
-New canonical raw uses `android-raw-classes/1`; lines/history/build-source consumers still receive the full original ordered class/method identities and occurrence facts. Actual analyzer/codec policy-source changes create fresh immutable input/fixed/raw/formal identities. No class/source/compiler ownership, history or helper algorithm changes. See [raw storage](../../docs/android_raw_storage.md).
+Class-format canonical raw uses `android-raw-classes/1`; lines/history/build-source consumers still receive the full original ordered class/method identities and occurrence facts. Actual analyzer/codec policy-source changes create fresh immutable input/fixed/raw/formal identities. No class/source/compiler ownership, history or helper algorithm changes. See [raw storage](../../docs/android_raw_storage.md).
+
+Canonical raw production selects `android-raw-occurrences/1`. Only the codec owns its strict four-element occurrence representation; lines/history/build-source and formal consumers receive original full dictionaries/types/order. Real source/policy inputs publish fresh identities. See [raw storage](../../docs/android_raw_storage.md).

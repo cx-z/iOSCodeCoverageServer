@@ -23,6 +23,11 @@ in discovery order. Both results must have:
 - Equal frozen summary, plus legacy full diff where that contract requires it,
   after removing only completion time and normalizing each result's own input-reference fields.
 - Valid complete output sets and actual physical SHA/size for both trees.
+- Classification verified against each result's resolved source index with the
+  reader's `verified_lines(..., allow_legacy=True)`: source SHA and module binding
+  must match even when both sidecars have identical rebound physical descriptors.
+  Legacy v1 exclusions remain ignored. Discovery does not parse this sidecar;
+  candidate/keeper validation owns this check, without an online deletion proof.
 
 Keeping the earlier reference preserves the existing projector's first complete
 hit, including full input/export SHA, for arbitrary future MR heads. Monotonic
@@ -220,3 +225,5 @@ The same absent/mismatched-policy rejection applies to both `android-raw-contrib
 Absent raw policy requires the original string source_root_id/path and integer line on every legacy row, independently of any format/table/reference marker. Full reader and candidate/keeper validation share this boundary; removing the reference itself cannot bypass it. Other legacy facts and extensions, including source_index on a row with complete coordinates, remain unchanged. Discovery stays undecoded.
 
 The same policy/bytes and absent-marker coordinate boundary applies to `android-raw-classes/1`. Offline candidate and keeper proof validates every class-table role/index/use/order and the complete restored raw proof independently of online state. Full physical rebinding does not authorize malformed data; existing closure, stale-plan rejection and post-isolation keeper/fixed checks remain. See [raw storage](android_raw_storage.md).
+
+The `android-raw-occurrences/1` policy requires strict four-element occurrences and full typed logical restoration for both candidate and keeper. Missing/mismatched policy or removed markers cannot bypass original complete-coordinate gates after physical rebinding. Offline closure, stale-plan rejection and post-isolation keeper/fixed reproof remain independent of online state. See [raw storage](android_raw_storage.md).

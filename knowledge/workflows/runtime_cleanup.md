@@ -167,3 +167,5 @@ New result-local raw tables retain the same whole-independent/fixed/current/hist
 Both compact raw policies, including `android-raw-sources/1`, require policy/bytes agreement in stateless candidate and keeper proof. Complete physical rebinding cannot bypass that codec check or offline dependency/post-isolation validation. See [raw storage](../../docs/android_raw_storage.md).
 
 The class-table policy `android-raw-classes/1` retains complete raw/fixed/current/history/recovery closure. Offline candidate/keeper proof validates every new table/reference and the complete restored logical document, with original stale-plan and post-isolation rechecks. No online proof authorizes deletion. See [raw storage](../../docs/android_raw_storage.md).
+
+The `android-raw-occurrences/1` policy retains the entire raw/fixed/current/history/recovery closure. Stateless candidate and keeper proof validates strict arrays plus the whole restored logical document, retaining policy/coordinate P2 rejection, stale-plan and post-isolation keeper/fixed checks. Online state grants no deletion authority. See [raw storage](../../docs/android_raw_storage.md).

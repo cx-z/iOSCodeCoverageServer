@@ -62,7 +62,11 @@ New-format pairs use the existing exact Run subset, earlier-consumer ordering,
 whole-Build output equality and complete physical verification. Their frozen
 summaries compare without time/self-input differences, without requiring a
 nonexistent diff. Legacy pairs still compare their frozen diff and complete full
-outputs. Unknown added outputs must match too. A missing new-contract duty is a
+outputs. Unknown added outputs must match too. Full selection validation also verifies
+classification against the resolved source index using the reader's source/module
+binding and legacy-v1 ignore policy; identical invalid sidecars cannot prove
+omission. This stays within full candidate/keeper validation, not discovery.
+A missing new-contract duty is a
 retryable evidence failure, rather than a permanent legacy incompatibility.
 
 Selection stays inside the resolver's existing eight-entry cache, Future sharing
@@ -126,7 +130,13 @@ Writers and offline cleanup fully validate all independent outputs and snapshots
 before accepting the reference. Existing-result replay re-fsyncs the validated
 independent files/directories and ancestry before it can supply a new reference.
 Formal rechecks raw at its publication boundary and again before orchestration
-publication/recovery. File/directory fsync and atomic publication remain unchanged.
+publication/recovery. An already complete orchestration is not evidence that an
+earlier ancestor fsync succeeded: after full result/dependency validation, replay
+re-fsyncs both the formal Cycle result and orchestration, including their files,
+directories and ancestry, before returning success. Sync errors propagate and
+preserve the prior success; exact replay can retry without rewriting immutable
+outputs. Hardware power-loss acceptance remains separate from software fault
+injection. Atomic publication remains unchanged.
 Failure retains prior successes and original inputs; no published result is edited.
 
 Report reads verify formal's complete local output set plus the external raw's
@@ -218,3 +228,5 @@ A separately versioned `inputs.raw_storage: android-raw-contributors/1` stores c
 `android-raw-sources/1` additionally shares exact row root/path pairs within one raw export; both compact versions retain complete logical restoration, actual export-byte binding and original independent duties.
 
 Canonical raw may additionally use `android-raw-classes/1`: the local codec restores all original contributor identities/methods and occurrence positions before consumption. Exact input, whole physical completion/export, source/fixed duties and all legacy formats remain unchanged. See [raw storage](android_raw_storage.md).
+
+The separate `android-raw-occurrences/1` policy replaces only the four-key contributor occurrence object with a strict four-element array in the complete raw. The codec restores every original dictionary/type/order before consumption; full physical export/completion, source/fixed and recovery duties remain. See [raw storage](android_raw_storage.md).

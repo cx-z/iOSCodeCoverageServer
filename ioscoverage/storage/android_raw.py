@@ -11,7 +11,8 @@ from ioscoverage.analysis.android.publication import encoded
 FORMAT = 'android-raw-contributors/1'
 SOURCE_FORMAT = 'android-raw-sources/1'
 CLASS_FORMAT = 'android-raw-classes/1'
-FORMATS = (FORMAT,SOURCE_FORMAT,CLASS_FORMAT)
+OCCURRENCE_FORMAT = 'android-raw-occurrences/1'
+FORMATS = (FORMAT,SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT)
 CLASS_FIELDS = ('class_name','class_id','class_sha256','smap_sha256')
 IDENTITY_FIELDS = ('class_name','class_id','class_sha256','method','smap_sha256')
 FACT_FIELDS = ('original_line','covered','missed')
@@ -237,29 +238,33 @@ def write(path, inputs, document):
     rows = document['lines']
     _coordinates(rows)
     table,indices = _table(rows)
-    sources,source_indices = _sources(rows) if version in (SOURCE_FORMAT,CLASS_FORMAT) else (None,None)
-    classes,stored_table = _classes(table) if version == CLASS_FORMAT else (None,table)
+    sources,source_indices = _sources(rows) if version in (SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT) else (None,None)
+    classes,stored_table = _classes(table) if version in (CLASS_FORMAT,OCCURRENCE_FORMAT) else (None,table)
     logical = _logical(metadata,rows)
     with path.open('xb') as output:
         # Canonical sorted wrapper keys; compact rows never duplicate the full list.
         output.write(b'{')
-        if version == CLASS_FORMAT:
+        if version in (CLASS_FORMAT,OCCURRENCE_FORMAT):
             output.write(b'"classes":'+_encoded(classes)+b',')
         output.write(b'"format":'+encoded(version)+b',"identities":'+_encoded(stored_table)+b',"lines":[')
         for index,row in enumerate(rows):
             if index:
                 output.write(b',')
-            contributors = [dict(identity=indices[tuple(c[k] for k in IDENTITY_FIELDS)],
-                **{k:c[k] for k in FACT_FIELDS}) for c in row['contributors']]
+            if version == OCCURRENCE_FORMAT:
+                contributors = [[indices[tuple(c[k] for k in IDENTITY_FIELDS)],
+                    c['original_line'],c['covered'],c['missed']] for c in row['contributors']]
+            else:
+                contributors = [dict(identity=indices[tuple(c[k] for k in IDENTITY_FIELDS)],
+                    **{k:c[k] for k in FACT_FIELDS}) for c in row['contributors']]
             compact_row = dict(row,contributors=contributors)
-            if version in (SOURCE_FORMAT,CLASS_FORMAT):
+            if version in (SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT):
                 compact_row['source_index'] = source_indices[row['source_root_id'],row['path']]
                 del compact_row['source_root_id'],compact_row['path']
             output.write(_encoded(compact_row))
             if output.tell() > MAX_PHYSICAL_BYTES:
                 raise ValueError('Android raw physical capacity exceeded')
         output.write(b'],"logical":'+encoded(logical)+b',"raw":'+_encoded(metadata)+b',"schema_version":1')
-        if version in (SOURCE_FORMAT,CLASS_FORMAT):
+        if version in (SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT):
             output.write(b',"sources":'+_encoded(sources))
         output.write(b'}\n')
         if output.tell() > MAX_PHYSICAL_BYTES:
@@ -284,9 +289,9 @@ def decode(document, inputs):
                 raise ValueError('invalid Android legacy raw coordinate')
         return document
     fields = {'format','identities','lines','logical','raw','schema_version'}
-    if version in (SOURCE_FORMAT,CLASS_FORMAT):
+    if version in (SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT):
         fields.add('sources')
-    if version == CLASS_FORMAT:
+    if version in (CLASS_FORMAT,OCCURRENCE_FORMAT):
         fields.add('classes')
     if (not isinstance(document,dict) or set(document) != fields
             or document['format'] != version or type(document['schema_version']) is not int or document['schema_version'] != 1
@@ -295,18 +300,24 @@ def decode(document, inputs):
         raise ValueError('invalid Android raw table contract')
     rows,table = document['lines'],document['identities']
     metadata = _metadata(dict(document['raw'],lines=rows))
-    if version == CLASS_FORMAT:
+    if version in (CLASS_FORMAT,OCCURRENCE_FORMAT):
         table = _restore_classes(table,document['classes'])
     keys = [_identity(value) for value in table]
     if len(set(keys)) != len(keys):
         raise ValueError('duplicate Android contributor identity')
-    if version in (SOURCE_FORMAT,CLASS_FORMAT):
+    if version in (SOURCE_FORMAT,CLASS_FORMAT,OCCURRENCE_FORMAT):
         _restore_sources(rows,document['sources'])
     _coordinates(rows)
     used = set()
     for row in rows:
         restored = []
         for contributor in row['contributors']:
+            if version == OCCURRENCE_FORMAT:
+                if not isinstance(contributor,list) or len(contributor) != 4:
+                    raise ValueError('invalid Android raw occurrence role')
+                # Restore the existing occurrence role before every original typed
+                # fact, identity-use, ordering and whole-document proof check.
+                contributor = dict(zip(('identity',*FACT_FIELDS),contributor))
             if not isinstance(contributor,dict) or set(contributor) != {'identity',*FACT_FIELDS}:
                 raise ValueError('invalid Android raw contributor role')
             index = contributor['identity']

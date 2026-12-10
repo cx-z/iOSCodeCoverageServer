@@ -40,7 +40,7 @@ class AndroidRawCodecTests(unittest.TestCase):
         """Equal names never alias differing class/SMAP identities or occurrences."""
         doc = self.document()
         self.assertEqual(len(doc['identities']),4)
-        self.assertEqual([c['identity'] for c in doc['lines'][0]['contributors']],[0,0,1,2,3])
+        self.assertEqual([c[0] if isinstance(c,list) else c['identity'] for c in doc['lines'][0]['contributors']],[0,0,1,2,3])
         restored = codec.load(self.path,self.inputs,expected=file_identity(self.path))
         self.assertEqual(encoded(restored),encoded(self.raw))
         self.assertEqual(doc['logical'],dict(size=len(encoded(self.raw)+b'\n'),
@@ -65,7 +65,7 @@ class AndroidRawCodecTests(unittest.TestCase):
         original = self.document()
         mutations = []
         for index in (True,False,-1,4,1.0,None,'0'):
-            bad = copy.deepcopy(original);bad['lines'][0]['contributors'][0]['identity'] = index;mutations.append(bad)
+            bad = copy.deepcopy(original);bad['lines'][0]['contributors'][0][0 if isinstance(bad['lines'][0]['contributors'][0],list) else 'identity'] = index;mutations.append(bad)
         for change in (dict(format='android-raw-contributors/2'),dict(schema_version=True),dict(extra=None),
                        dict(raw=dict(original['raw'],lines=[])),dict(logical={'size':True,'sha256':'a'*64})):
             mutations.append(dict(original,**change))
@@ -74,7 +74,12 @@ class AndroidRawCodecTests(unittest.TestCase):
         bad = copy.deepcopy(original);bad['identities'].append(dict(bad['identities'][0]));mutations.append(bad)
         bad = copy.deepcopy(original);bad['identities'].append(dict(bad['identities'][0],class_id='unused'));mutations.append(bad)
         for key,value in (('covered',True),('original_line',0),('original_line',-1),('missed',1.0),('class_name','inline')):
-            bad = copy.deepcopy(original);bad['lines'][0]['contributors'][0][key]=value;mutations.append(bad)
+            bad = copy.deepcopy(original);c=bad['lines'][0]['contributors'][0]
+            if isinstance(c,list):
+                if key in codec.FACT_FIELDS:c[1+codec.FACT_FIELDS.index(key)]=value
+                else:c.append(value)
+            else:c[key]=value
+            mutations.append(bad)
         bad = copy.deepcopy(original);bad['lines'].append(copy.deepcopy(bad['lines'][-1]));mutations.append(bad)
         bad = copy.deepcopy(original);bad['lines'][-1]['state']='altered';mutations.append(bad)
         for index,bad in enumerate(mutations):

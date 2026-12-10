@@ -83,3 +83,5 @@ rewritten. Paired helper source/install deployment is required; see
 [fixed storage](android_fixed_storage.md).
 
 The orthogonal `android-raw-classes/1` policy changes only local raw identity representation. Consumption, intermediate pruning and retained merged-exec duties remain unchanged; source/policy/input identities remain real. See [raw storage](android_raw_storage.md).
+
+The orthogonal `android-raw-occurrences/1` contract changes only the four-key per-occurrence physical representation. Consumption, intermediate pruning, merged-exec retention and real policy-source identity remain unchanged. See [raw storage](android_raw_storage.md).

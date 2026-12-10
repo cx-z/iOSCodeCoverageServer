@@ -104,8 +104,14 @@ def validate(item, root, *, validated_graphs=None):
     fixed = resolve_fixed(CoverageReportStore(root,None),directory,item['inputs'],item['completion']['outputs'],validated_graphs=validated_graphs)
     if fixed != item['fixed']:
         raise ValueError('independent fixed dependency changed')
+    index = json.loads((fixed['directory']/'source-index.json').read_bytes())
     if item['inputs'].get('independent_format') == FORMAT:
-        validate_snapshots(json.loads((fixed['directory']/'source-index.json').read_bytes()),fixed['outputs'])
+        validate_snapshots(index,fixed['outputs'])
+    # Equal sidecar bytes alone cannot prove source ownership. Use the reader's
+    # same source/module binding and legacy-v1 exclusion policy before omission.
+    if (directory/'source-classification.json').exists():
+        from ioscoverage.analysis.android.source_classification import verified_lines
+        verified_lines(json.loads((directory/'source-classification.json').read_bytes()),index,allow_legacy=True)
     # Both policies pass the codec boundary: absent policy permits expanded raw,
     # never a compact wrapper with otherwise valid physical completion bytes.
     from .android_raw import load as load_raw

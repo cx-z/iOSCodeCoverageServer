@@ -116,7 +116,7 @@ class AndroidCycleAnalyzer:
             # Raw identity is computed before adding the formal reference.
             inputs['independent_format'] = INDEPENDENT_FORMAT
             from ioscoverage.storage import android_raw
-            inputs['raw_storage'] = android_raw.CLASS_FORMAT
+            inputs['raw_storage'] = android_raw.OCCURRENCE_FORMAT
             inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
             from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED_STORAGE
             inputs['fixed_storage'] = FIXED_STORAGE
@@ -161,6 +161,10 @@ class AndroidCycleAnalyzer:
                 validate_evidence(store,final_cycle,inputs,raw=raw)
                 validate_history(store,inputs)
                 summary = json.loads((final_orchestration / "summary.json").read_bytes())
+                # A prior publish may have renamed before ancestor fsync failed.
+                # Re-establish both validated results' durability before success.
+                sync_result(final_cycle)
+                sync_result(final_orchestration)
                 return CycleAnalysisOrchestrationResult(result_sha,final_orchestration,summary,True)
             if final_cycle.exists():
                 from ioscoverage.storage.reports import CoverageReportStore

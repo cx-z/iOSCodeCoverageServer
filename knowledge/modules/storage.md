@@ -37,7 +37,10 @@ No HTTP status selection, browser rendering, LLVM/Git analysis, or GitLab networ
   the resolver's existing cold-owner Future and two projection slots. Transient
   proof failures mark internal evidence `selection_retryable` even if loading
   succeeds, while declared missing legacy outputs are non-retryable incomparable
-  contracts. Offline cleanup calls selection directly and never uses view caches.
+  contracts. Full candidate/keeper validation also calls the reader's
+  `verified_lines` against the resolved fixed source index; equal sidecar bytes
+  cannot bypass source/module binding. Legacy v1 exclusions remain ignored.
+  Offline cleanup calls selection directly and never uses view caches.
 - `cumulative_lines.py`: pure cumulative-line format codec. Schema 1 keeps inline region decisions; schema 2 resolves per-line integer `region_ids` against the sibling `mapping-evidence.json`'s `region_mappings` list. Decoded decisions are shared only within one read and are not mutated by report projections.
 - `retained_evidence.py`: validates and durably publishes Cycle/Build-scoped compaction evidence tied to immutable single-Build results; existing evidence is re-fsynced before reuse and obsolete proven records are cleanup candidates.
 - `tokens.py`: `TokenStore` atomic persistent operator, packaging, run_upload, and GitLab credentials.
@@ -202,3 +205,5 @@ contracts for the complete validation boundary.
 Absent raw policy requires the original string source_root_id/path and integer line on every legacy row, independently of any format/table/reference marker. Full reader and candidate/keeper validation share this boundary; removing the reference itself cannot bypass it. Other legacy facts and extensions, including source_index on a row with complete coordinates, remain unchanged. Discovery stays undecoded.
 
 `android-raw-classes/1` factors only exact typed class four-tuples inside the existing result-local contributor identity table. Each method remains in its identity; the codec restores full ordered identities and all facts before complete logical/global-coordinate validation or A10 reduction. Every new class/index role is proved for readers and stateless candidate/keeper validation. See [raw storage](../../docs/android_raw_storage.md).
+
+`android-raw-occurrences/1` adds strict fixed-position contributor occurrences within the existing class/source/contributor tables. The codec restores every original dictionary before full logical/global-coordinate proof and residency reduction. Reader and stateless candidate/keeper checks share the same policy/role boundary; no cache or lifecycle changes. See [raw storage](../../docs/android_raw_storage.md).

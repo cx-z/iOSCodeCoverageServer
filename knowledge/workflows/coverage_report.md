@@ -212,3 +212,5 @@ Raw table inputs decode complete ordered contributors and all additional raw fie
 Android source-table raw is fully restored and globally validated through the existing raw codec before MR residency reduction or formal evidence decoding. Existing discovery/Future/two-slot/frozen-view and missed-contributor positional contracts remain unchanged. See [raw storage](../../docs/android_raw_storage.md).
 
 `android-raw-classes/1` restores complete contributor identities/methods and ordered occurrence facts before any report, formal delta or MR residency projection. Raw-complete export provenance remains the entire physical file; discovery/hot/issued ownership and full-source API duties do not change. See [raw storage](../../docs/android_raw_storage.md).
+
+`android-raw-occurrences/1` restores complete contributor dictionaries and missed positions before formal/MR consumers. Whole physical export provenance, complete source APIs, full cold validation, undecoded discovery and frozen hot/issued ownership remain unchanged. See [raw storage](../../docs/android_raw_storage.md).

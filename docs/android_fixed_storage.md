@@ -205,3 +205,5 @@ Result-local [raw contributor tables](android_raw_storage.md) add an explicit ra
 `android-raw-sources/1` is another explicit raw policy in the same conservative non-Run fixed identity. Real codec/analyzer source SHAs require new objects; source-table persistence does not change any fixed role or permit borrowing an older source epoch.
 
 The class-table raw policy `android-raw-classes/1` remains part of real non-Run input identity. Its changed inventoried sources can create a first new fixed epoch; the class table supplies no fixed-role ownership or reuse authority. No fixed duty, helper installation, lookup, durability or post-isolation reproof changes. See [raw storage](android_raw_storage.md).
+
+The `android-raw-occurrences/1` policy remains in the conservative non-Run fixed identity. Real analyzer/codec source changes require a fresh first source epoch; no fixed-role, helper/install, lookup, durability or post-isolation proof duty changes. See [raw storage](android_raw_storage.md).

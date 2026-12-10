@@ -170,3 +170,5 @@ An orthogonal [raw storage contract](android_raw_storage.md) can encode contribu
 Both `android-raw-contributors/1` and `android-raw-sources/1` fully restore and prove the entire raw before A10 coordinate reduction. Source references add no proof reuse, decode cache, discovery work, candidate pruning or hot-view body scan.
 
 The additional `android-raw-classes/1` policy restores and proves all full contributor identities, methods and occurrence positions before the same A10 reduction. Class references add no discovery/hot scan, decode cache, graph proof reuse or candidate pruning. See [raw storage](android_raw_storage.md).
+
+The additional `android-raw-occurrences/1` policy restores all contributor dictionaries and their original array positions before complete proof and A10 reduction. Discovery, first-hit/Future/two-slot ownership, frozen hot/issued views and A09 byte binding remain unchanged; no decode cache or online deletion authority is added. See [raw storage](android_raw_storage.md).

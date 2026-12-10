@@ -224,7 +224,7 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
         cases = ('neither','root_only','path_only','missing_line','mixed_last_row',
             'extension_control')
         for independent_format,case,version in itertools.product((None,FORMAT),cases,
-                (android_raw.SOURCE_FORMAT,android_raw.CLASS_FORMAT)):
+                (android_raw.SOURCE_FORMAT,android_raw.CLASS_FORMAT,android_raw.OCCURRENCE_FORMAT)):
             with self.subTest(independent_format=independent_format,case=case,version=version):
                 fixture=self.fixture(independent_format)
                 root,cycle=fixture.paths.analysis_dir,fixture.cycle
@@ -250,6 +250,13 @@ class AndroidRawPolicyCleanupTests(unittest.TestCase):
                         path.unlink();android_raw.write(path,dict(inputs,independent_format=FORMAT,
                             raw_storage=version),raw)
                         raw=json.loads(path.read_bytes());raw.pop('format')
+                        if version==android_raw.OCCURRENCE_FORMAT:
+                            # Remove every table and occurrence reference marker too;
+                            # no coordinate proof may depend on recognising a format.
+                            for key in ('classes','identities','sources'):raw.pop(key)
+                            for row in raw['lines']:
+                                row['contributors']=[dict(zip(android_raw.FACT_FIELDS,c[1:]))
+                                    for c in row['contributors']]
                         for row,coordinate in zip(raw['lines'],coordinates):
                             row.pop('source_index')
                             if case in ('root_only','missing_line','mixed_last_row'):

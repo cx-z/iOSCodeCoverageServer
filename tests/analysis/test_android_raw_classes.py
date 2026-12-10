@@ -18,7 +18,7 @@ class AndroidRawClassPublicationTests(unittest.TestCase):
             smap_sha256='b'*64,method='f()V',original_line=1,covered=1,missed=0)
         raw=dict(schema_version=1,coverage_engine='jacoco',lines=[dict(source_root_id='main',
             path='A.java',line=1,state='covered',covered=1,missed=0,contributors=[contributor])])
-        inputs=dict(independent_format='android-independent-raw/1',raw_storage=codec.CLASS_FORMAT)
+        inputs=dict(independent_format='android-independent-raw/1',raw_storage=getattr(self,'raw_storage',codec.CLASS_FORMAT))
         for boundary in ('class_table','logical','raw_fsync','completion','staging_fsync','rename','ancestor_fsync'):
             with self.subTest(boundary=boundary),tempfile.TemporaryDirectory() as temporary:
                 root=Path(temporary);stage=root/'stage';stage.mkdir();final=root/'published'

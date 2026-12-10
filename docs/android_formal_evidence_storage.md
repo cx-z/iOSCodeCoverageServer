@@ -284,3 +284,5 @@ Canonical raw may additionally use [local contributor identities](android_raw_st
 `android-raw-sources/1` restores every row root/path and ordered contributor before formal decoding. Delta/1,/2,/3 and expanded formal retain their own semantics; positional missed-contributor identities and complete failed-attempt dependencies remain bound to the real whole raw export.
 
 With `android-raw-classes/1`, full class fields and each identity's original method are restored before formal proof. Every raw contributor/missed position and delta/1,/2,/3 role is unchanged. Full physical raw export/completion and complete logical proof remain distinct; new epoch provenance must name actual dependencies. See [raw storage](android_raw_storage.md).
+
+With `android-raw-occurrences/1`, the codec restores every complete contributor dictionary before expanded formal or delta/1,/2,/3 consumers. All original missed-contributor prefix positions, successful/failed attempts and complete raw/history/fixed proofs retain their owners. The whole physical raw export, never a local/input/logical digest, remains the referenced identity. See [raw storage](android_raw_storage.md).
