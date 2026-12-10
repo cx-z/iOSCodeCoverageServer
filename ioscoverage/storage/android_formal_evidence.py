@@ -131,7 +131,7 @@ def _check_policy(inputs):
         raise ValueError('unsupported Android formal rejection policy')
 
 
-def _logical(rows):
+def _logical(rows, *, observe=None):
     """Hash old schema-1 canonical UTF-8 JSON plus LF, one row at a time.
 
     Object keys use publication.encoded's sorting/separators/Unicode rules;
@@ -146,6 +146,8 @@ def _logical(rows):
         size += len(data)
     add(b'{"coverage_engine":"jacoco","lines":[')
     for index,row in enumerate(rows):
+        if observe is not None:
+            observe(row)
         if index:
             add(b',')
         add(encoded(row))
@@ -267,12 +269,12 @@ def _rows(document, inputs, raw):
         raise ValueError('extra Android formal overlay change')
 
 
-def validate(document, inputs, raw):
+def validate(document, inputs, raw, *, observe=None):
     """Verify the complete logical proof without materializing expanded rows."""
     logical = document.get('logical') if isinstance(document,dict) else None
     if (not isinstance(logical,dict) or set(logical) != {'size','sha256'}
             or type(logical['size']) is not int or logical['size'] < 0
-            or logical != _logical(_rows(document,inputs,raw))):
+            or logical != _logical(_rows(document,inputs,raw),observe=observe)):
         raise ValueError('Android formal logical evidence differs')
 
 
@@ -292,7 +294,7 @@ def _unique(pairs):
     return result
 
 
-def load(store, directory, inputs, raw, *, expand=False):
+def load(store, directory, inputs, raw, *, expand=False, observe=None):
     """Consume completion-verified files, retaining whole-raw capacity and identity.
 
     The caller validates the formal completion and resolves current_raw first.
@@ -304,7 +306,7 @@ def load(store, directory, inputs, raw, *, expand=False):
         document = json.load(stream,object_pairs_hook=_unique)
     from .android_raw import load as load_raw
     rows = load_raw(raw['directory']/'line-evidence.json',raw['inputs'],expected=inputs['current_raw']['export'])['lines']
-    result = decode(document,inputs,rows) if expand else validate(document,inputs,rows)
+    result = decode(document,inputs,rows) if expand else validate(document,inputs,rows,observe=observe)
     if (file_identity(raw['directory']/'line-evidence.json') != inputs['current_raw']['export']
             or file_identity(raw['directory']/'complete.json') != inputs['current_raw']['completion']):
         raise ValueError('Android formal raw changed during overlay validation')

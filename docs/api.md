@@ -703,7 +703,9 @@ Packaging/operator `GET /api/v1/capabilities` reports Android Build schema 2 and
 Android adds optional formal report/Cycle Web reference fields `platform`,
 `coverage_engine`, `variant`, `line_policy`, and `build_source_files`. Full Build
 source files keep root-specific server file IDs and use the existing report-file
-read endpoint; they do not expand MR denominators. Independent completion-bound
+read endpoint. MR denominators use the MR diff. New formal results generate
+the requested file from their [frozen source projection](android_build_source_projection.md).
+Independent completion-bound
 Android evidence enters schema-2 MR presentation identity, including on exact
 refs. Formal inheritance leaves raw instruction counters unchanged and records
 source/mapping/policy identities separately. Four states and non-strict extension

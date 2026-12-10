@@ -22,8 +22,10 @@ current raw, with no separate discovery or old-result migration.
 | `source-snapshots/<sha256>` | `history.publish_snapshots`, exact bundle bytes | Origins, correspondence and full-source materialization; selection | Formal copied snapshots | Current frozen bundle populated only from exact resolved digest paths | Completion SHA/size; descriptor SHA must equal source digest; exact inventory from source index | Same whole-independent closure; no arbitrary path accepted |
 
 Historical `history.inherit` entries already name exact independently verified
-Build/input/completion identities; they never point to formal copies. Full-source
-details remain materialized locally by `build_sources.publish_sources`, and retain
+Build/input/completion identities resolve directly to independent results.
+Formal results declaring the [Build source projection](android_build_source_projection.md)
+use these exact fixed snapshots and frozen formal evidence to generate full-source
+detail. Earlier results retain their local materialized details. Both expose
 text, coordinates, all states/reasons, raw contributors and historical decisions.
 MR still distinguishes raw complete hits from formal inherited hits.
 

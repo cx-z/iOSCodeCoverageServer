@@ -1,39 +1,89 @@
-"""Full Build source inspection, kept separate from the actual MR diff denominator."""
+"""Freeze Build-source decisions separately from the MR diff denominator."""
 
 import hashlib
 import json
-from .publication import encoded,write
+from collections import Counter
+
+from .publication import identity, write
 from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
 
 
-def publish_sources(staging,bundle,evidence,compiled_exclusions=None):
-    """Keep root/path identities distinct and expose only proven instruction states."""
+FORMAT = 'android-build-source-projection/1'
+OUTPUT = 'build-source-projection.json'
+
+
+def source_id(source):
+    """Keep roots distinct even when they contain the same repository path."""
+    return identity(['android-build-source', source['source_root_id'], source['path']])
+
+
+def source_summary(source, counts):
+    """Preserve the original public file descriptor and four-state counters."""
+    return dict(file_id=source_id(source), source_root_id=source['source_root_id'],
+                repo_relative_path=source['path'], kind='build_source', source_sha256=source['sha256'],
+                module_id=source['module_id'], measurable=counts['covered'] + counts['uncovered'], **counts)
+
+
+def source_counts(line_count, excluded, measured):
+    """Account for unlisted coordinates as unknown under the v1 projection."""
+    return dict(covered=measured['covered'], uncovered=measured['uncovered'],
+                not_measurable=len(excluded),
+                unknown=line_count - len(excluded) - measured['covered'] - measured['uncovered'])
+
+
+def source_detail(file, lines, excluded, measured):
+    """Expand frozen v1 rules for exactly one file, preserving UTF-8 text and order."""
+    detail = []
+    for number, text in enumerate(lines, 1):
+        item = measured.get(number)
+        if item is not None:
+            state = item['state']
+            if item.get('historical_evidence'):
+                reason = 'compiler_proven_history'
+            else:
+                reason = 'all_instructions_hit' if state == 'covered' else 'missed_instructions'
+        elif number in excluded:
+            state, reason = 'not_measurable', excluded[number]
+        else:
+            state, reason = 'unknown', 'no_measurable_mapping'
+        detail.append(dict(coverage_engine='jacoco', new_line_number=number, source_text=text,
+                           source_text_sha256=hashlib.sha256(text.encode()).hexdigest(),
+                           state=state, reason=reason, instruction_evidence=item))
+    return dict(file=file, lines=detail)
+
+
+def publish_sources(staging, bundle, evidence, compiled_exclusions=None, *, inputs=None):
+    """Freeze non-measurable reasons, or write legacy detail for compatible rollback."""
     sources = json.loads(bundle['source-index.json'])
-    by_line = {(line['source_root_id'],line['path'],line['line']):line for line in evidence}
+    by_file = {}
+    for line in evidence:
+        by_file.setdefault((line['source_root_id'], line['path']), {})[line['line']] = line
     compiled = {}
-    for (root,path,number),reason in (compiled_exclusions or {}).items():
-        compiled.setdefault((root,path),{})[number] = reason
+    for (root, path, number), reason in (compiled_exclusions or {}).items():
+        compiled.setdefault((root, path), {})[number] = reason
+
+    projected = inputs is not None and inputs.get('source_projection') == FORMAT
     directory = staging / 'build-source-files'
-    directory.mkdir()
-    files = []
+    if not projected:
+        directory.mkdir()
+    files, frozen = [], []
     for source in sources['files']:
-        root,path = source['source_root_id'],source['path']
-        file_id = hashlib.sha256(encoded(['android-build-source',root,path])).hexdigest()
-        lines = []
-        counts = dict(covered=0,uncovered=0,unknown=0,not_measurable=0)
+        key = source['source_root_id'], source['path']
         content = bundle[source['archive_path']].decode('utf-8')
-        excluded = non_executable_lines(path,content)
-        excluded.update(compiled.get((root,path),{}))
-        for number,text in enumerate(content.splitlines(),1):
-            item = by_line.get((root,path,number))
-            state = item['state'] if item else 'not_measurable' if number in excluded else 'unknown'
-            counts[state] += 1
-            lines.append(dict(coverage_engine='jacoco',new_line_number=number,source_text=text,
-                source_text_sha256=hashlib.sha256(text.encode()).hexdigest(),state=state,
-                reason='compiler_proven_history' if item and item.get('historical_evidence') else 'all_instructions_hit' if state == 'covered' else 'missed_instructions' if item else excluded.get(number,'no_measurable_mapping'),
-                instruction_evidence=item))
-        file = dict(file_id=file_id,source_root_id=root,repo_relative_path=path,kind='build_source',
-            source_sha256=source['sha256'],module_id=source['module_id'],measurable=counts['covered']+counts['uncovered'],**counts)
-        write(directory / (file_id+'.json'),dict(file=file,lines=lines))
+        lines = content.splitlines()
+        measured = {number: row for number, row in by_file.get(key, {}).items() if number <= len(lines)}
+        excluded = non_executable_lines(source['path'], content)
+        excluded.update(compiled.get(key, {}))
+        excluded = {number: reason for number, reason in excluded.items()
+                    if 1 <= number <= len(lines) and number not in measured}
+        counts = source_counts(len(lines), excluded, Counter(row['state'] for row in measured.values()))
+        file = source_summary(source, counts)
         files.append(file)
+        if projected:
+            frozen.append(dict(file_id=file['file_id'], line_count=len(lines),
+                               excluded=sorted(excluded.items())))
+        else:
+            write(directory / (file['file_id'] + '.json'), source_detail(file, lines, excluded, measured))
+    if projected:
+        write(staging / OUTPUT, dict(format=FORMAT, input_set_sha256=identity(inputs), files=frozen))
     return files

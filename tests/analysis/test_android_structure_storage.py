@@ -23,7 +23,7 @@ class AndroidStructureStorageTests(unittest.TestCase):
         """Use private staged outputs; never modify a completed or accepted input."""
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         self.staging = self.root/'staging'
         self.staging.mkdir()
         self.path = self.staging/'method-structure.tsv'
@@ -271,7 +271,26 @@ class AndroidStructureStorageTests(unittest.TestCase):
         """An incomplete raw fsync cannot publish a completion or revoke old success."""
         self._assert_analyzer_publication_and_replay(raw_stream_failure=True)
 
-    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False, raw_stream_failure=False):
+    def test_source_projection_replay_and_writer_rollback(self):
+        """Publish and replay a projection larger than the ordinary report JSON limit."""
+        from ioscoverage.analysis.android.build_sources import OUTPUT
+        from ioscoverage.storage.reports import MAX_REPORT_JSON_BYTES
+
+        def write_large_projection(path, value):
+            write(path, value)
+            if path.name == OUTPUT:
+                # Extend valid JSON without changing its logical proof or the
+                # fixture's source coordinates. Publication binds these bytes.
+                padding = b' ' * (1024 * 1024)
+                with path.open('ab') as stream:
+                    while stream.tell() <= MAX_REPORT_JSON_BYTES:
+                        stream.write(padding)
+
+        with patch('ioscoverage.analysis.android.build_sources.write', side_effect=write_large_projection):
+            self._assert_analyzer_publication_and_replay(source_projection=True)
+
+    def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False,
+                                                raw_stream_failure=False, source_projection=False):
         """Run publication/recovery with ordinary, oversized or failed-stream evidence."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
@@ -425,6 +444,10 @@ class AndroidStructureStorageTests(unittest.TestCase):
             CoverageReportStore(self.root/'analysis',None)._validate_result_directory(
                 result.output_directory,'complete.json','orchestration_input_sha256',result.orchestration_input_sha256)
             self.assertEqual((run_dir/'payload.exec').read_bytes(), b'accepted immutable exec boundary')
+            if source_projection:
+                self._assert_source_projection(analyzer, snapshot, result, formal_directory,
+                                               formal_inputs, invoked)
+                return
             old_completion = file_identity(independent.output_directory/'complete.json')
             old_formal = file_identity(result.output_directory/'complete.json')
             late_id = str(uuid.uuid4())
@@ -480,3 +503,72 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(file_identity(independent.output_directory/'complete.json'),old_completion)
             self.assertEqual(file_identity(result.output_directory/'complete.json'),old_formal)
             self.assertEqual(len(list((self.root/'analysis/android-build'/cycle/build_id).glob('*/complete.json'))),2)
+
+
+    def _assert_source_projection(self, analyzer, snapshot, result, directory, inputs, helper):
+        """Verify equivalent detail, immutable replay, and rejection of damaged dependencies."""
+        from ioscoverage.analysis.android.build_sources import FORMAT, OUTPUT
+        from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError
+        from ioscoverage.lifecycle.android_independent_cleanup import AndroidIndependentCleaner
+        from ioscoverage.lifecycle.cleanup import _FixedAnalysisState
+        from ioscoverage.runtime import RuntimePaths
+        from ioscoverage.storage.android_formal_contract import current_inputs, resolve
+
+        self.assertEqual(inputs['source_projection'], FORMAT)
+        self.assertTrue((directory / OUTPUT).is_file())
+        self.assertFalse((directory / 'build-source-files').exists())
+        self.assertNotIn('source_projection', current_inputs(inputs))
+        cycle = snapshot['cycle']['id']
+        build = snapshot['builds'][0]['id']
+
+        def reader(success):
+            return CoverageReportStore(self.root / 'analysis', _FixedAnalysisState(dict(
+                cycle_id=cycle, status='succeeded', latest_success_generation=1, latest_success_current_build_id=build,
+                latest_success_cycle_input_sha256=success.orchestration_input_sha256,
+                latest_success_orchestration_sha256=success.orchestration_input_sha256)))
+
+        projected = reader(result)
+        file = projected._load_latest(cycle)['summary']['build_source_files'][0]
+        with patch('ioscoverage.analysis.android.build_sources.non_executable_lines',
+                   side_effect=AssertionError('detail reran the classifier')):
+            wanted = projected.get_file(cycle, file['file_id'])
+        self.assertEqual(wanted['lines'][0]['instruction_evidence']['covered'], 1)
+
+        with patch('ioscoverage.analysis.android.analyzer.SOURCE_PROJECTION', None):
+            materialized = analyzer._analyze(snapshot)
+        legacy = reader(materialized)
+        self.assertEqual(legacy.get_file(cycle, file['file_id']), wanted)
+        old_marker = file_identity(materialized.output_directory / 'complete.json')
+        dependency = resolve(projected, inputs)
+        source = dependency['fixed_directory'] / 'source-snapshots' / file['source_sha256']
+        cleaner = AndroidIndependentCleaner(RuntimePaths.from_root(self.root))
+        raw_sha = dependency['reference']['input_set_sha256']
+        known = {raw_sha: dependency}
+        protected, _ = cleaner._formal_dependencies(cycle, known, {})
+        self.assertIn('formal_current_or_recovery', protected[raw_sha])
+        for path, replacement in ((directory / OUTPUT, None), (directory / OUTPUT, b'{}'),
+                                  (source, None), (source, b'changed'),
+                                  (dependency['directory'] / 'line-evidence.json', b'{}')):
+            with self.subTest(path=path.name, replacement=replacement):
+                before = path.read_bytes()
+                try:
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(replacement)
+                    with self.assertRaises(CoverageReportError):
+                        projected.get_file(cycle, file['file_id'])
+                    with self.assertRaises(CycleAnalysisOrchestrationError):
+                        analyzer._analyze(snapshot)
+                    with self.assertRaises((CoverageReportError, ValueError)):
+                        cleaner._formal_dependencies(cycle, known, {})
+                    self.assertEqual(file_identity(materialized.output_directory / 'complete.json'), old_marker)
+                finally:
+                    path.write_bytes(before)
+                self.assertEqual(legacy.get_file(cycle, file['file_id']), wanted)
+
+        with patch.object(analyzer.__class__, '_finish', wraps=analyzer._finish) as finish:
+            self.assertTrue(analyzer._analyze(snapshot).idempotent_replay)
+            finish.assert_not_called()
+        self.assertEqual(projected.get_file(cycle, file['file_id']), wanted)
+        self.assertEqual(helper.call_count, 1)

@@ -333,3 +333,32 @@ test('same-ID first Build registration updates metadata without clearing selecte
   await p.reply(detail(registered, 'pending source')); await loading;
   assert.equal(p.el('detail').children[0].children[3].textContent, 'pending source');
 });
+
+test('late Build source detail cannot replace a newer file or generation', async () => {
+  const p = page(); await p.tick(); const s = snapshot();
+  const files = ['e', 'd'].map(letter => ({
+    file_id:letter.repeat(64), repo_relative_path:'Owner.java', source_root_id:letter,
+    kind:'build_source', covered:1, uncovered:0, not_measurable:0, unknown:0
+  }));
+  Object.assign(s.report, {coverage_engine:'jacoco', variant:'debug', build_source_files:files});
+  await p.reply(s);
+  const selected = (index) => p.run(`loadFile('${files[index].file_id}')`);
+  const payload = (index, text, generation = 7) => ({
+    cycle_id:'cycle', generation, file:files[index],
+    lines:[{new_line_number:1, state:'covered', coverage_source:'current_build', source_text:text}]
+  });
+  const first = selected(0);
+  const second = selected(1);
+  await p.reply(payload(1, 'selected root'), 200, 1); await second;
+  await p.reply(payload(0, 'late root')); await first;
+  assert.equal(p.el('detail').children[0].children[3].textContent, 'selected root');
+
+  const stale = selected(0);
+  await p.reply(payload(0, 'different formal generation', 8));
+  assert.match(p.pending[0].path, /mr-presentation$/);
+  const updated = structuredClone(s);
+  updated.report.generation = 8;
+  updated.report.orchestration_input_sha256 = '8'.repeat(64);
+  await p.reply(updated); await stale;
+  assert.match(p.el('detail').children[0].textContent, /选择一个文件/);
+});

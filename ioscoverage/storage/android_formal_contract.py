@@ -8,6 +8,7 @@ from .android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,RAW_OUTP
 FORMAT = 'android-formal-raw-reference/1'
 FIXED_FORMAT = 'android-formal-fixed-reference/1'
 from .android_fixed_contract import FIXED_OUTPUTS,is_fixed_output
+from . import android_source_projection
 from .android_formal_evidence import FORMAT as DELTA_FORMAT,FORMATS as DELTA_FORMATS,OUTPUT as DELTA_OUTPUT,LEGACY_OUTPUT
 
 
@@ -39,6 +40,7 @@ def validate_outputs(inputs, outputs):
     required = set(RAW_OUTPUTS - {'line-evidence.json'}) | {
         'commands.json','cumulative-line-coverage.json'}
     compact = inputs['formal_format'] in DELTA_FORMATS
+    android_source_projection.validate_outputs(inputs,outputs,supported=compact)
     if compact:
         _validate_descriptors(outputs)
     required.add(DELTA_OUTPUT if compact else LEGACY_OUTPUT)
@@ -66,6 +68,11 @@ def current_inputs(inputs):
             raise ValueError('unsupported Android formal raw reference')
         result.pop('formal_format')
         result.pop('current_raw')
+    if 'source_projection' in inputs:
+        if (inputs.get('formal_format') not in DELTA_FORMATS or 'current_raw' not in inputs
+                or inputs['source_projection'] != android_source_projection.FORMAT):
+            raise ValueError('unsupported Android Build source projection')
+        result.pop('source_projection')
     return result
 
 
@@ -154,7 +161,8 @@ def resolve(store, inputs, *, full=True, validated_graphs=None):
                 fixed_directory=fixed_directory,fixed_outputs=fixed_outputs)
 
 
-def validate_evidence(store, directory, inputs, *, raw=None):
+def validate_evidence(store, directory, inputs, *, raw=None, summary=None,
+                      source_file_id=None, full_sources=True):
     """Validate the new complete proof entry; legacy expanded duties stay intact.
 
     Publication/recovery and offline cleanup also verify declared historical
@@ -163,7 +171,14 @@ def validate_evidence(store, directory, inputs, *, raw=None):
     """
     if inputs.get('formal_format') in DELTA_FORMATS:
         from .android_formal_evidence import load
-        load(store,directory,inputs,raw if raw is not None else resolve(store,inputs))
+        raw = raw if raw is not None else resolve(store,inputs)
+        if 'source_projection' in inputs:
+            projection = android_source_projection.SourceProjection(store,directory,inputs,raw,
+                summary if summary is not None else store._load_json(directory/'summary.json'),
+                file_id=source_file_id,full=full_sources)
+            load(store,directory,inputs,raw,observe=projection.observe if projection.checked_files else None)
+            return projection.finish()
+        load(store,directory,inputs,raw)
 
 
 def validate_history(store, inputs):

@@ -214,3 +214,5 @@ Android source-table raw is fully restored and globally validated through the ex
 `android-raw-classes/1` restores complete contributor identities/methods and ordered occurrence facts before any report, formal delta or MR residency projection. Raw-complete export provenance remains the entire physical file; discovery/hot/issued ownership and full-source API duties do not change. See [raw storage](../../docs/android_raw_storage.md).
 
 `android-raw-occurrences/1` restores complete contributor dictionaries and missed positions before formal/MR consumers. Whole physical export provenance, complete source APIs, full cold validation, undecoded discovery and frozen hot/issued ownership remain unchanged. See [raw storage](../../docs/android_raw_storage.md).
+
+Android formal full-source detail uses the frozen [Build source projection](../../docs/android_build_source_projection.md) when declared in inputs. The report store expands one file after whole formal/raw/fixed validation. Legacy formal results keep the materialized reader. MR issued snapshots and the Web/extension request identities retain their existing contracts.

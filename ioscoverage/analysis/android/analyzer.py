@@ -15,12 +15,16 @@ from ioscoverage.storage.android_independent_contract import (FORMAT as INDEPEND
     INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS,validate_outputs,validate_snapshots)
 from . import toolchain
 from .lines import normalize
-from .build_sources import publish_sources
+from .build_sources import FORMAT as SOURCE_PROJECTION_FORMAT, publish_sources
 from .source_classification import classify,verified_lines
 from .structure_storage import compress,FORMAT
 from .publication import encoded,identity,file_identity,write,publish,reference,sync_result
 from ioscoverage.analysis.mapping.source_non_executable import non_executable_lines
 from ioscoverage.analysis.mapping.file_classification import is_non_instrumented_file
+
+
+# A compatible writer rollback sets this to None and keeps both readers.
+SOURCE_PROJECTION = SOURCE_PROJECTION_FORMAT
 
 
 class AndroidCycleAnalyzer:
@@ -134,6 +138,8 @@ class AndroidCycleAnalyzer:
                 inputs.update(formal_format=FORMAL_FORMAT,current_raw=dict(build_id=build['id'],
                     input_set_sha256=raw_sha,completion=file_identity(raw_directory/'complete.json'),
                     export=raw_complete['outputs']['line-evidence.json']))
+                if SOURCE_PROJECTION is not None:
+                    inputs['source_projection'] = SOURCE_PROJECTION
                 raw = resolve(store,inputs)
             result_sha = identity(inputs)
             final_cycle = (self.root / 'android-build' / cycle['id'] / build['id'] / result_sha if independent else
@@ -253,7 +259,7 @@ class AndroidCycleAnalyzer:
                 lines,counts,per_file = self._diff(repository,manifest,bundle,formal_evidence,result_sha,exclusions)
                 summary.update(lines=counts,per_file=per_file,
                     changed_line_coverage_percent=(100*counts['covered']/counts['measurable'] if counts['measurable'] else None),
-                    build_source_files=publish_sources(staging,bundle,formal_evidence,exclusions))
+                    build_source_files=publish_sources(staging,bundle,formal_evidence,exclusions,inputs=inputs))
                 write(staging / "cumulative-line-coverage.json",dict(schema_version=1,coverage_engine="jacoco",lines=lines))
             summary['completed_at'] = datetime.now(timezone.utc).isoformat()
             write(staging / "summary.json",summary)
@@ -298,9 +304,14 @@ class AndroidCycleAnalyzer:
         from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationResult
         inputs = json.loads((cycle_directory / "inputs.json").read_bytes())
         if 'formal_format' in inputs or 'current_raw' in inputs:
-            from ioscoverage.storage.android_formal_contract import resolve,validate_evidence,validate_history
+            from ioscoverage.storage.android_formal_contract import resolve,validate_evidence,validate_history,validate_outputs
             from ioscoverage.storage.reports import CoverageReportStore
             store = CoverageReportStore(self.root,None)
+            if 'source_projection' in inputs:
+                complete = store._validate_result_directory(cycle_directory,"complete.json","cycle_input_set_sha256",result_sha)
+                if identity(inputs) != result_sha:
+                    raise ValueError('Android source projection input differs from completion')
+                validate_outputs(inputs,complete['outputs'])
             raw = resolve(store,inputs)
             validate_evidence(store,cycle_directory,inputs,raw=raw)
             validate_history(store,inputs)

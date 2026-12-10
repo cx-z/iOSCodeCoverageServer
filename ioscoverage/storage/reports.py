@@ -238,7 +238,7 @@ class CoverageReportStore:
 
         if not isinstance(file_id, str) or not SHA256_PATTERN.fullmatch(file_id):
             raise CoverageReportError("report_file_not_found", "report file was not found")
-        report = self._load_latest(cycle_id)
+        report = self._load_latest(cycle_id, source_file_id=file_id)
         selected = next(
             (item for item in report["files"] if item["file_id"] == file_id), None
         )
@@ -247,7 +247,9 @@ class CoverageReportStore:
                 selected = next((item for item in report['summary'].get('build_source_files',[]) if item.get('file_id') == file_id),None)
                 if selected is not None:
                     directory = self.cycle_coverage_root / cycle_id / report['current_build_id'] / report['cycle_input_set_sha256']
-                    document = self._load_json(directory / 'build-source-files' / (file_id+'.json'))
+                    document = report.get('build_source_detail')
+                    if document is None:
+                        document = self._load_json(directory / 'build-source-files' / (file_id+'.json'))
                     if document.get('file') != selected or not isinstance(document.get('lines'),list):
                         raise CoverageReportError('report_identity_mismatch','Build source identity differs')
                     return dict(schema_version=1,cycle_id=cycle_id,generation=report['generation'],coverage_engine='jacoco',
@@ -271,7 +273,7 @@ class CoverageReportStore:
             "lines": changed_lines,
         }
 
-    def _load_latest(self, cycle_id: str, *, defer_fixed_reference=False, validated_graphs=None) -> Dict[str, object]:
+    def _load_latest(self, cycle_id: str, *, defer_fixed_reference=False, validated_graphs=None, source_file_id=None) -> Dict[str, object]:
         """Loads latest success, retrying once if its identity advances during the read."""
 
         cycle_id = self._normalize_uuid(cycle_id)
@@ -279,7 +281,8 @@ class CoverageReportStore:
         for attempt in range(2):
             identity = self._state_identity(state)
             try:
-                return self._load_state(cycle_id, state, defer_fixed_reference=defer_fixed_reference, validated_graphs=validated_graphs)
+                return self._load_state(cycle_id, state, defer_fixed_reference=defer_fixed_reference,
+                                        validated_graphs=validated_graphs, source_file_id=source_file_id)
             except CoverageReportError:
                 if attempt != 0:
                     raise
@@ -309,7 +312,8 @@ class CoverageReportStore:
         )
 
     def _load_state(
-        self, cycle_id: str, state: Mapping[str, object], *, defer_fixed_reference=False, validated_graphs=None
+        self, cycle_id: str, state: Mapping[str, object], *, defer_fixed_reference=False,
+        validated_graphs=None, source_file_id=None
     ) -> Dict[str, object]:
         """Reads report identity and publication time from the selected immutable success."""
 
@@ -406,13 +410,18 @@ class CoverageReportStore:
                         # report/file/snapshot readers retain their own validation.
                         return result
                     raw = resolve(self,inputs,full=False,validated_graphs=validated_graphs)
-                    validate_evidence(self,cycle_dir,inputs,raw=raw)
+                    detail = validate_evidence(self,cycle_dir,inputs,raw=raw,summary=summary,
+                                               source_file_id=source_file_id,full_sources=False)
+                    if detail is not None:
+                        result['build_source_detail'] = detail
                     if has_fixed_reference(inputs):
                         fixed_directory = raw['fixed_directory']
                     evidence_identity = dict(input_set_sha256=raw['reference']['input_set_sha256'],
                         export_sha256=raw['completion']['outputs']['line-evidence.json']['sha256'])
                 else:
                     from ioscoverage.storage.android_formal_evidence import OUTPUT as DELTA_OUTPUT
+                    from ioscoverage.storage.android_source_projection import validate_outputs
+                    validate_outputs(inputs,completion['outputs'],supported=False)
                     if DELTA_OUTPUT in completion['outputs']:
                         raise ValueError('Android formal overlay lacks its versioned contract')
                     evidence_identity = dict(input_set_sha256=cycle_input_sha,

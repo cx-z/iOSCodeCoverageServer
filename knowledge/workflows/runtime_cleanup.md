@@ -169,3 +169,5 @@ Both compact raw policies, including `android-raw-sources/1`, require policy/byt
 The class-table policy `android-raw-classes/1` retains complete raw/fixed/current/history/recovery closure. Offline candidate/keeper proof validates every new table/reference and the complete restored logical document, with original stale-plan and post-isolation rechecks. No online proof authorizes deletion. See [raw storage](../../docs/android_raw_storage.md).
 
 The `android-raw-occurrences/1` policy retains the entire raw/fixed/current/history/recovery closure. Stateless candidate and keeper proof validates strict arrays plus the whole restored logical document, retaining policy/coordinate P2 rejection, stale-plan and post-isolation keeper/fixed checks. Online state grants no deletion authority. See [raw storage](../../docs/android_raw_storage.md).
+
+The Android [Build source projection](../../docs/android_build_source_projection.md) is a required formal output when the policy is present. Offline proof validates the complete projection and retains its exact current raw, shared fixed snapshots and historical completions. Failed attempts retain the same dependency closure.

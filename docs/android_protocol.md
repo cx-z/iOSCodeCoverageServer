@@ -256,7 +256,9 @@ publication. Failures retain input and latest success.
 
 Existing report/file URLs expose the fixed main-Git diff and separately
 `build_source_files`, whose file IDs include root and path. Build source details
-are full-source inspection, not an expanded MR denominator. A main gitlink change
+read the selected file from the [frozen source projection](android_build_source_projection.md)
+or the legacy materialized detail. The MR denominator comes from the MR diff.
+A main gitlink change
 never expands child source into MR lines. Formal cross-Build inheritance and
 historical MR projection use the separate P3 evidence paths described below; no LLVM evidence reader consumes Android
 results. Android Cycle inputs/results remain outside LLVM compaction; no Android

@@ -127,6 +127,9 @@ class AndroidIndependentCleaner:
             # fields before deriving identity; never hash the reference itself.
             required_outputs(inputs)
             from ioscoverage.storage.android_formal_evidence import OUTPUT as DELTA_OUTPUT
+            if 'formal_format' not in inputs:
+                from ioscoverage.storage.android_source_projection import validate_outputs as validate_projection_outputs
+                validate_projection_outputs(inputs,complete['outputs'],supported=False)
             if DELTA_OUTPUT in complete['outputs'] and 'formal_format' not in inputs:
                 raise ValueError('Android formal overlay lacks its versioned contract')
             current = identity(current_inputs(inputs))

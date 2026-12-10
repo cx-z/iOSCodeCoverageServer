@@ -32,7 +32,7 @@ physical SHA/size verification remain unchanged.
 
 The branch precedes formal history/diff/full-source calculation. Files are never
 produced merely to be hidden or deleted later. Formal consumes the verified current independent raw and publishes its own
-history, diff and all complete source details. Every
+history, diff and [frozen full-source projection](android_build_source_projection.md). Every
 analyzable Build still publishes independent evidence when no current Build exists;
 that does not create a formal Cycle success.
 
