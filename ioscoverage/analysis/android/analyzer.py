@@ -153,14 +153,21 @@ class AndroidCycleAnalyzer:
                 sync_result(final_cycle)
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,json.loads((final_cycle/'summary.json').read_bytes()),True)
             if not independent and final_orchestration.exists():
-                from ioscoverage.storage.reports import CoverageReportStore
-                store = CoverageReportStore(self.root,None)
                 store._validate_result_directory(final_orchestration,"complete.json","orchestration_input_sha256",result_sha)
                 complete = store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
+                if store._load_json(final_cycle / "inputs.json") != inputs:
+                    raise ValueError("published Android input identity differs")
+                # Both trees can be valid on their own but disagree at the report pointer.
+                results = store._load_json(final_orchestration / "results.json")
+                if results.get("cycle_coverage_result") != reference(final_cycle,"cycle_input_set_sha256",result_sha):
+                    raise ValueError("published Android Cycle result reference differs")
+                summary = store._load_orchestration_summary(final_orchestration)
+                if (summary.get("cycle_input_set_sha256") != result_sha
+                        or summary.get("current_build_id") != build["id"]):
+                    raise ValueError("published Android orchestration report identity differs")
                 validate_formal_outputs(inputs,complete['outputs'])
                 validate_evidence(store,final_cycle,inputs,raw=raw)
                 validate_history(store,inputs)
-                summary = json.loads((final_orchestration / "summary.json").read_bytes())
                 # A prior publish may have renamed before ancestor fsync failed.
                 # Re-establish both validated results' durability before success.
                 sync_result(final_cycle)

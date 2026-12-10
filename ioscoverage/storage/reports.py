@@ -335,9 +335,7 @@ class CoverageReportStore:
             orchestration_sha,
         )
         # A newer running attempt clears scheduler completed_at, but not this publication.
-        published_at = self._load_json(orchestration_dir / "summary.json").get("completed_at")
-        if not isinstance(published_at, str) or not published_at:
-            raise CoverageReportError("report_format_unsupported", "Report publication time is invalid")
+        published_at = self._load_orchestration_summary(orchestration_dir)["completed_at"]
         results = self._load_json(orchestration_dir / "results.json")
         cycle_reference = results.get("cycle_coverage_result")
         if not isinstance(cycle_reference, dict):
@@ -591,6 +589,15 @@ class CoverageReportStore:
             size, digest = self._file_identity(directory / filename)
             if size != descriptor.get("size") or digest != descriptor.get("sha256"):
                 raise CoverageReportError("report_result_invalid", "Cycle reference changed")
+
+    def _load_orchestration_summary(self, directory: Path) -> Dict[str, object]:
+        """Load the persisted summary with the publication time required by report readers."""
+
+        summary = self._load_json(directory / "summary.json")
+        published_at = summary.get("completed_at")
+        if not isinstance(published_at, str) or not published_at:
+            raise CoverageReportError("report_format_unsupported", "Report publication time is invalid")
+        return summary
 
     def _load_json(self, path: Path, max_bytes: int = None) -> Dict[str, object]:
         """Loads a bounded regular object; only cumulative lines get a larger budget."""

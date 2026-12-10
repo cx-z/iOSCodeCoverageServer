@@ -245,10 +245,11 @@ full independent/fixed dependency before publication, replay or recovery success
 Delta/3 streams compact fixed rejections through `android_formal_evidence.write`
 while preserving complete successful proofs and inheritance order. Publication,
 replay and recovery validate all declared history dependencies across supported
-formats. Existing-orchestration replay re-fsyncs both fully validated formal and
-orchestration files/directories and ancestry before success; a prior completed
-rename cannot bypass a failed sync. Errors preserve prior success and permit
-exact replay retry without rewriting published outputs. Encoding, source identities and rollback are defined in the
+formats. Existing-orchestration replay binds its stored report reference to the
+verified formal input, completion and summary, and uses the report reader's
+publication-time check before re-fsyncing both results and their ancestry.
+Validation and sync failures preserve prior success and permit exact replay
+retry without rewriting published outputs. Encoding, source identities and rollback are defined in the
 [formal evidence contract](../../docs/android_formal_evidence_storage.md#fixed-rejection-role-delta3).
 
 

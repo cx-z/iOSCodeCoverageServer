@@ -131,11 +131,11 @@ before accepting the reference. Existing-result replay re-fsyncs the validated
 independent files/directories and ancestry before it can supply a new reference.
 Formal rechecks raw at its publication boundary and again before orchestration
 publication/recovery. An already complete orchestration is not evidence that an
-earlier ancestor fsync succeeded: after full result/dependency validation, replay
-re-fsyncs both the formal Cycle result and orchestration, including their files,
-directories and ancestry, before returning success. Sync errors propagate and
-preserve the prior success; exact replay can retry without rewriting immutable
-outputs. Hardware power-loss acceptance remains separate from software fault
+earlier ancestor fsync succeeded. Replay binds the stored orchestration reference
+to the verified formal input, completion and summary, then applies the report
+reader's publication-time check before re-fsyncing both trees and their ancestry.
+Reference, publication-time and sync failures preserve the prior success.
+Exact replay can retry without rewriting immutable outputs. Hardware power-loss acceptance remains separate from software fault
 injection. Atomic publication remains unchanged.
 Failure retains prior successes and original inputs; no published result is edited.
 
