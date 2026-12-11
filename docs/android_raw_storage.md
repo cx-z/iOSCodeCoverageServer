@@ -223,13 +223,8 @@ SHAs, publishing real fresh fixed/raw/formal identities. First-source-epoch full
 coexistence and diagnostic/input/completion costs must be measured separately
 from same-fact token savings; old immutable results are never rewritten.
 
-Compatible producer rollback selects `android_raw.CLASS_FORMAT` in the analyzer,
-while retaining occurrences/1 plus all older readers, P2 checks, actual source
-identity and complete dependency protection. Validate that concrete source in
-isolation before a separately authorized switch. It creates its own real source
-epoch. The preceding classes/1-only binary cannot read new success pointers;
-never point it at occurrences/1 outputs, edit published bytes or restore an old
-DB over later Runs. This contract grants no deployment or production cleanup.
+The reader required by existing occurrences results is part of the
+[compatible rollback](#durability-switch-and-compatible-rollback).
 
 ## Four different identities
 
@@ -252,10 +247,10 @@ No reusable raw proof is seeded on either success or failure.
 | --- | --- | --- | --- | --- | --- |
 | lines.normalize | fixed root/path/line sort; ordered full class/method/original-line contributors | validated Build class ID/SHA, metadata SMAP, SourceOrigins, root/module and source | original helper counters/origins/duplicates unchanged | full row dictionaries; occurrence arrays belong only to codec | one independent computation |
 | analyzer independent | full normalize result, classification, entire Build | real new policy_sources and raw_storage enter input; no forged source epoch | local codec writes full proof before existing fsync/completion/rename; replay loads complete codec before re-fsync | compact raw only, with all original fields and fixed-position occurrences | immutable independent |
-| analyzer formal / build_sources | all current raw rows then original history/diff/full-source generation | exact current_raw input/completion/full-export; resolved fixed source/metadata/snapshots | original full resolution plus complete raw decode; same full-source APIs | restored dictionaries; formal delta and materialized details unchanged | one formal computation; frozen output |
+| analyzer formal / build_sources | all current raw rows, then history, diff and full-source projection | exact current_raw input/completion/full-export; resolved fixed source/metadata/snapshots | full resolution plus complete raw decode; same full-source APIs | restored dictionaries, formal delta and frozen source projection; legacy results retain materialized details | one formal computation; frozen output |
 | history.inherit / origins / correspondence | all historical raw counters, exclusions and ordered contributors; missed prefix order unchanged | exact historical Build/Git/input/completion, class/probe, source/root/module, original_line/SMAP | entire historical tree/fixed graph/source proofs plus bound full raw codec | restored historical rows | existing analysis invocation; no decode cache |
 | android_evidence.load | every row and full source/classification first, optional A10 main-coordinate reduction last | complete input/completion/export, unique main owner and source/sidecar | original physical inventory and all bindings; complete codec; final raw/completion hash | full transient document, then original selected row dictionaries | one load, evidence list until projection returns |
-| android_formal_contract / android_formal_evidence | exact raw/fixed edge, complete formal delta proof, every ordered missed-contributor attempt | unchanged current_inputs stripping only formal_format/current_raw; raw_storage remains | full physical edge/duties; codec at formal evidence decode (or resolve for expanded formal); all delta versions retain own contracts | restored raw plus delta/1,/2,/3 | report/publication/recovery invocation |
+| android_formal_contract / android_formal_evidence | exact raw/fixed edge, complete formal delta proof, every ordered missed-contributor attempt | current_inputs strips formal_format, current_raw and any supported source_projection; raw_storage remains | full physical edge/duties; codec at formal evidence decode (or resolve for expanded formal); all delta versions retain own contracts | restored raw plus delta/1,/2,/3 | report/publication/recovery invocation |
 | selection metadata / discovery | all ordered candidates, inputs, physical roles, exact Run sets | non-Run policies must match, first-hit/provenance order retained | discovery stays undecoded; complete comparison validation proves new raw logically and rebinds classification to resolved source/module | physical raw descriptors compare; full proof only for candidate/keeper checks | existing cold owner or stateless offline call |
 | reports / resolver | complete formal/public facts, full source; MR raw complete hits separate from formal inheritance | actual physical export and exact source evidence, all four states/reasons | existing Future/two slots, physical graph proofs, full cold decode; hot frozen snapshots add no scan | existing API and extension schema | unchanged cache/retry/eviction/detail freeze |
 | publication / replay / recovery | raw before dependent formal; all historical deps including failed attempts | exact new identities, no latest alias or metadata edits | existing inventory/full raw proof; verified formal and orchestration replay re-fsync files/directories/ancestry before success; failure retains prior success | immutable new files only | existing worker/runtime lease |
@@ -293,15 +288,11 @@ source/MR/A07 in isolation; deploy reader and writer together and budget first
 epoch plus temporary storage. No SDK/helper rebuild or database migration is needed.
 No service switch, restart, upload, device, retention or cleanup action is implied.
 
-The exact preceding sources/1 reader cannot read classes/1 success pointers.
-A compatible class-table producer rollback assigns `android-raw-sources/1` and
-retains all three compact readers, policy/coordinate checks and dependency duties.
-A further source-table producer rollback assigns `android-raw-contributors/1`
-and retains all codec versions, all current readers/policy inventory and dependency
-protection. A further expanded-writer rollback removes raw_storage and restores the
-expanded writer while keeping all readers. Its actual changed source
-identity publishes a fresh object. The exact contributor-only preceding reader cannot read source-table success
-pointers; do not switch it onto them. Validate rollback in
-isolation, preserve newer inputs, never rewrite published bytes/format/completion/
-source inventory or restore an old DB over later Runs. There is no old-result
-migration, in-place expansion, object pool or automatic retirement.
+The compatibility rollback for the current occurrences producer selects
+`android_raw.CLASS_FORMAT` on the current source. Retain all existing readers and
+policy/coordinate checks, classification binding, replay reference and publication
+time checks, re-sync, and full dependency validation. Use the actual new source
+identity and budget a fresh result. Validate the compatibility build in isolation
+against existing occurrences and older results before switching. Preserve later
+Runs and the published inputs, exports, completions, and success references.
+Serve published occurrences only with a compatible reader.

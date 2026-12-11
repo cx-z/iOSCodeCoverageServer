@@ -83,9 +83,8 @@ Full Build source inspection (`build_sources.py`) is separate from the fixed mai
 Git diff. ReportStore reads engine-tagged instruction evidence rather than LLVM
 regions. Generated snapshots, nested Git roots, external resource classes and
 local AAR jars retain explicit origins; protocol details are in
-`docs/android_protocol.md`. Cross-Build inheritance/MR history are under P3 development; current proof boundaries appear below.
-Non-LLVM Cycle cleanup retention remains conservative; no Android raw compaction
-or production deployment is implied.
+`docs/android_protocol.md`. The compiler-history and MR proof boundaries appear
+below. Android inputs and independent evidence stay outside LLVM compaction.
 
 ### Android compiler history
 
@@ -164,7 +163,15 @@ views and formal success remain immutable. Android raw inputs and this independe
 result root remain outside LLVM compaction. Resource measurements and cleanup
 acceptance are recorded separately from projection semantics.
 
-New independent results use `android-independent-raw/1` in `inputs.independent_format`. The analyzer branches before formal history/diff/full-source calculation: raw facts, classification, indexes, snapshots, graph, intermediates and identifying summary remain; duplicate formal-line evidence, cumulative lines and full-source presentation are not produced. Current formal uses `android-formal-evidence-delta/3` over the exact completed current independent and its fixed object. It publishes history and diff, and `analysis/android/build_sources.py` freezes line counts and non-measurable reasons for the [full-source projection](../../docs/android_build_source_projection.md). Earlier results retain their materialized detail. Recovery strips the formal-only format, reference and source projection fields before deriving and verifying the exact independent input; legacy derivation is unchanged. Legacy absence denotes full output; old results are never rewritten. Contract and rollout: `docs/android_independent_storage.md`.
+New independent results use `android-independent-raw/1` and publish complete raw
+facts, classification, retained intermediates, and a completion-bound fixed
+reference. The current formal `android-formal-evidence-delta/3` reads exact
+completed current raw and fixed evidence, then publishes history, diff, and
+a [frozen full-source projection](../../docs/android_build_source_projection.md).
+Earlier `android-formal-raw-reference/1`
+results still verify their local fixed data and declared intermediates. Recovery
+derives the exact independent input by stripping the formal-only format, reference and source projection fields.
+See [independent storage](../../docs/android_independent_storage.md).
 
 
 New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.

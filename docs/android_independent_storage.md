@@ -114,17 +114,16 @@ No current Build still means independent-only publication followed by the existi
 selection failure, never a fabricated formal success. Direct internal `_analyze`
 formal calls require the independent to have already been published.
 
-The older raw-reference formal retains copies of fixed data and merged exec.
-New fixed-reference formal retains merged exec and classification locally and
-resolves fixed roles through the exact same current raw completion. A06a separately versions
-consumed XML/method-lines omission with `inputs.intermediate_storage`; see
-[consumed intermediates](android_consumed_intermediates.md). A03b1 adds same-Build completed fixed objects under a separate
-[fixed storage contract](android_fixed_storage.md); A04a compact formal history overlays are documented in
-[formal evidence](android_formal_evidence_storage.md); other A04 tables and A05
-lazy source materialization remain separate future work.
-The older full formal decision representation retains its original duties. New
-A04a formal references raw facts and stores complete ordered history attempts;
-it does not change the independent raw contract.
+The `android-formal-raw-reference/1` format retains local copies of fixed data
+and merged exec. The `android-formal-fixed-reference/1` format and delta formats
+resolve fixed roles through the exact current raw completion and retain merged
+exec and classification locally. The current producer combines the fixed-object,
+consumed-intermediate, raw occurrence, and formal delta/3 contracts. Each legacy
+format retains its own role inventory. Current formal uses the
+[frozen full-source projection](android_build_source_projection.md).
+See [fixed storage](android_fixed_storage.md),
+[consumed intermediates](android_consumed_intermediates.md), [raw encoding](android_raw_storage.md),
+and [formal evidence](android_formal_evidence_storage.md).
 
 Writers and offline cleanup fully validate all independent outputs and snapshots
 before accepting the reference. Existing-result replay re-fsyncs the validated

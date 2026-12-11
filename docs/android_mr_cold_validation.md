@@ -133,42 +133,25 @@ fit a fixed request timeout. New resolver means application-cold, not OS-cold.
 Network/discovery, wait time, nested phases, input preloading and snapshot encoding
 must remain separately identified; nested durations cannot be added twice.
 
-## Future switch and compatible rollback (not executed)
+## Switching, compatible rollback and raw storage
 
-For the raw-residency-only change, the compatible preceding reader is the one
-that already includes A09's bound first-codec proofs and all delta/1, /2 and /3
-readers. Removing only `android_coordinates`/`line_coordinates` plumbing and the
-analysis coordinate planner restores full residency without any stored-data
-change. Validate the rollback against the same retained completions and complete
-source APIs in isolation. Do not replace it with an older format-incomplete reader.
-This step changes no currently inventoried `toolchain.policy_sources` file; always
-compare the actual inventory before a future switch. Earlier source-epoch object
-coexistence gates remain independent and open until measured.
+For a separately authorized switch, record the actual server checkout, runtime
+owner, adjacent helper source, and verified manifest, JARs, and JDK. Verify report,
+source and MR behavior on retained inputs, and preserve accepted inputs, old
+successes, recovery packages, and the complete dependency closure. Compare actual
+`toolchain.policy_sources` before switching and budget fixed/raw coexistence if
+the inventory changes. The raw-residency change itself did not alter that inventory.
 
-Record the actual server checkout, runtime owner, adjacent helper source and
-verified installed manifest/jars/JDK. Preserve all accepted inputs, old successes,
-full dependency closure and existing recovery packages. Validate the reviewed
-reader with retained facts in isolation before obtaining concrete deployment
-permission. This change needs no helper/SDK/APK rebuild or database migration. New real-device
-collection/upload is not a requirement of this server-reader task; future authorized
-service verification can read existing facts through API/Web/Chrome.
-Its real fixed/formal contract and structure-codec source SHA remain in `toolchain.policy_sources`;
-normal future analysis may create a first new raw/fixed identity. Budget its
-coexistence with old objects and do not forge the source inventory.
+Keep current format readers and dependency checks in a compatible rollback.
+Removing A10's coordinate planner and `android_coordinates`/`line_coordinates`
+plumbing restores full residency. Removing A09's optional proof-set plumbing
+restores full graph verification on every call. Verify either rollback against
+retained completions and complete report, source, and MR results before switching.
+Preserve published inputs, completions, pointers, and later accepted Runs.
 
-A compatible rollback is the exact preceding reader with all existing delta/1,
-/2 and /3 and fixed-reference support, or removal of only the optional proof-set
-plumbing/conditional while retaining all format readers and dependency duties.
-The original reader simply exhausts graphs on every call. Verify the rollback in
-isolation against any later inputs before separately authorized switching. Source
-identities remain real; do not edit published inputs/completions/pointers, restore
-an old DB over newer accepted Runs, migrate results or retire objects. No switch,
-restart, cleanup, commit, push or tag is performed by this source change.
-
-An orthogonal [raw storage contract](android_raw_storage.md) can encode contributor identities locally. The full raw codec validates all rows before the existing coordinate reduction; default readers still return complete dictionaries. No repeated-decode cache, wider coordinate scope or altered graph/Future/slot ownership is introduced.
-
-Both `android-raw-contributors/1` and `android-raw-sources/1` fully restore and prove the entire raw before A10 coordinate reduction. Source references add no proof reuse, decode cache, discovery work, candidate pruning or hot-view body scan.
-
-The additional `android-raw-classes/1` policy restores and proves all full contributor identities, methods and occurrence positions before the same A10 reduction. Class references add no discovery/hot scan, decode cache, graph proof reuse or candidate pruning. See [raw storage](android_raw_storage.md).
-
-The additional `android-raw-occurrences/1` policy restores all contributor dictionaries and their original array positions before complete proof and A10 reduction. Discovery, first-hit/Future/two-slot ownership, frozen hot/issued views and A09 byte binding remain unchanged; no decode cache or online deletion authority is added. See [raw storage](android_raw_storage.md).
+Every supported compact raw policy restores and proves the entire document before
+coordinate reduction, including all contributor fields and their original
+positions. Default readers still return the entire document. Discovery stays
+metadata-only. Cold proofs, first-hit order, and frozen hot/issued results retain
+their existing owners. Repeat-decode caching and offline deletion proof are
+separate concerns. See [raw storage](android_raw_storage.md).
