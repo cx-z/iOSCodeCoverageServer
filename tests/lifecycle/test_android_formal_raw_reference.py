@@ -7,6 +7,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 
+from ioscoverage.analysis.android.build_sources import publish_sources
 from ioscoverage.analysis.android.publication import identity,write,publish,file_identity,reference
 from ioscoverage.storage.android_formal_contract import FORMAT,current_inputs,resolve
 from ioscoverage.storage.android_independent_contract import FORMAT as RAW_FORMAT
@@ -27,12 +28,14 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
         self.addCleanup(self.f.doCleanups)
         self.store = CoverageReportStore(self.f.paths.analysis_dir,None)
 
-    def formal(self, raw, historical=()):
+    def formal(self, raw, historical=(), *, source_projection=None):
         """Publish full formal duties with an explicit external raw completion."""
         inputs = json.loads((raw/'inputs.json').read_bytes())
         inputs.update(independent=False,historical_evidence=list(historical),formal_format=getattr(self,'formal_format',FORMAT),
             current_raw=dict(build_id=self.f.build,input_set_sha256=raw.name,
                 completion=file_identity(raw/'complete.json'),export=file_identity(raw/'line-evidence.json')))
+        if source_projection is not None:
+            inputs['source_projection'] = source_projection
         staged = self.f.paths.analysis_dir/('formal-fixture-'+uuid.uuid4().hex)
         staged.mkdir()
         for path in raw.rglob('*'):
@@ -49,6 +52,14 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
             not_measurable=0,deleted_excluded=0,covered_with_inherited_evidence=0)
         from ioscoverage.storage.android_raw import load as load_raw
         rows = load_raw(raw/'line-evidence.json',inputs,expected=inputs['current_raw']['export'])['lines']
+        source_files = []
+        if source_projection is not None:
+            fixed = resolve(self.store, inputs)['fixed_directory']
+            index = (fixed/'source-index.json').read_bytes()
+            bundle = {'source-index.json': index}
+            for source in json.loads(index)['files']:
+                bundle[source['archive_path']] = (fixed/'source-snapshots'/source['sha256']).read_bytes()
+            source_files = publish_sources(staged, bundle, rows, inputs=inputs)
         outputs = {'inputs.json':inputs,'commands.json':[],
             'formal-line-evidence.json':dict(lines=rows),
             'cumulative-line-coverage.json':dict(lines=[dict(row,repo_relative_path=row['path'],
@@ -56,7 +67,7 @@ class AndroidFormalRawReferenceTests(unittest.TestCase):
             'summary.json':dict(status='complete',coverage_engine='jacoco',cycle_id=self.f.cycle,
                 current_build_id=self.f.build,cycle_input_set_sha256=sha,completed_at='2026-01-01T00:00:00Z',
                 lines=counts,per_file=[dict(repo_relative_path='A.java',git_status='A',**counts)],
-                changed_line_coverage_percent=50,build_source_files=[])}
+                changed_line_coverage_percent=50,build_source_files=source_files)}
         from ioscoverage.storage.android_formal_evidence import FORMATS as DELTA_FORMATS,OUTPUT,LEGACY_OUTPUT,encode
         if inputs['formal_format'] in DELTA_FORMATS:
             outputs.pop(LEGACY_OUTPUT)

@@ -42,18 +42,21 @@ frozen contents.
 
 `get_mr_evidence_references` discovers all completion-bound candidates without
 running full selection. Their complete ordered list, including omitted duplicates,
-enters the `mr-lines/20` presentation input identity. `get_mr_evidence` selects and
+enters the `mr-lines/21` presentation input identity. `get_mr_evidence` selects and
 loads inside the resolver's existing per-input Future and two cold-computation
 slots. A successful eight-entry presentation-cache hit therefore skips selection
 hashes; concurrent requests join the same proof/projection. Eviction discards this
 reuse. No new cache, lock, reference pointer or persisted record is introduced.
 
-New/changed/removed completion references trigger a new input key. A transient
-selection failure keeps evidence and sets an internal retry flag even when all
-subsequent loads succeed. Existing 15-second degraded-view retry recomputes the
-proof; issued IDs retain their old details, and different recovered snapshot
-contents get a new ID. Declared legacy missing sidecars are noncomparable contracts,
-not transient failures; they remain consumers without expiring a healthy view.
+New/changed/removed completion references trigger a new input key. Issued IDs
+bind both the input key and the snapshot contents, so removing a redundant
+reference changes the issued ID even when the projected contents stay equal.
+A transient selection failure keeps evidence and sets an internal retry flag
+even when all subsequent loads succeed. The existing 15-second degraded-view
+retry recomputes the proof. Issued IDs retain their old details, and different
+recovered snapshot contents get a new ID. A declared legacy contract lacking a
+required sidecar remains incomparable and continues to supply evidence without
+expiring a healthy view.
 
 Warm discovery still reads/hashes completion markers and the existing resolver
 still verifies formal-report/version identities. It does not continuously hash

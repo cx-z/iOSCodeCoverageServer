@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from ioscoverage.analysis.android import publication
 from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
+from ioscoverage.analysis.android import build_sources
 from ioscoverage.analysis.command_runner import EvidenceCommandRunner
 from ioscoverage.analysis.orchestrator import CycleAnalysisOrchestrationError
 from ioscoverage.analysis.scheduler import AnalysisScheduler
@@ -49,8 +50,13 @@ class AndroidOrchestrationReplayTests(unittest.TestCase):
         build.update(manifest_json=json.dumps(manifest),manifest_sha256=publication.identity(manifest))
         raw_inputs=dict(f.inputs,manifest_sha256=build['manifest_sha256'],structure_storage=GRAPH,
             runs=sorted(f.run_inputs,key=lambda r:r['id']))
-        raw=f.publish(raw_inputs)
-        current,_=publisher.formal(raw)
+        # The producer leaves unmapped lines out of canonical raw evidence.
+        raw_evidence = android_raw.load(f.old/'line-evidence.json', raw_inputs)
+        raw_evidence['lines'] = [row for row in raw_evidence['lines']
+                                 if row['covered'] + row['missed'] > 0]
+        raw = f.publish(raw_inputs, {'line-evidence.json': raw_evidence})
+        current, _ = publisher.formal(raw, source_projection=build_sources.FORMAT)
+        self.assertTrue((current / build_sources.OUTPUT).is_file())
         orchestration=f.paths.analysis_dir/'cycle-latest'/f.cycle/current.name
         shutil.rmtree(orchestration)
         stage=f.paths.analysis_dir/'recovery-stage';stage.mkdir()
@@ -174,7 +180,16 @@ class AndroidOrchestrationReplayTests(unittest.TestCase):
                 outcome=self._wait_for_attempt(scheduler,replay.cycle)
                 self.assertEqual(outcome['status'],'succeeded')
                 self.assertEqual(outcome['latest_success_generation'],outcome['completed_generation'])
-                self.assertEqual(reader.get_report(replay.cycle)['cycle_input_set_sha256'],current.name)
+                report = reader.get_report(replay.cycle)
+                self.assertEqual(report['cycle_input_set_sha256'], current.name)
+                [source] = report['build_source_files']
+                detail = reader.get_file(replay.cycle, source['file_id'])
+                self.assertEqual(detail['file'], source)
+                self.assertEqual(detail['generation'], outcome['latest_success_generation'])
+                self.assertEqual(
+                    [(line['new_line_number'], line['state']) for line in detail['lines']],
+                    [(1, 'covered'), (2, 'uncovered'), (3, 'not_measurable')],
+                )
                 self.assertEqual(results_path.read_bytes(),valid_results)
                 self.assertEqual(completion_path.read_bytes(),valid_completion)
             finally:

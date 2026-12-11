@@ -82,7 +82,7 @@ identity/local raw; `android-formal-raw-reference/1` verifies its bound external
 raw completion/inputs/export and exposes that actual independent input identity, preserving the extension's existing evidence checks. Partial/inherited-only
 formal counters do not become raw complete historical hits. The same validated
 read supplies bindings, line states and evidence identity without a second output
-hash scan. MR cache identity is `mr-lines/20`.
+hash scan.
 
 Android discovery retains every completion-bound candidate in the presentation
 input key, including later duplicates. Only on a cache miss/retry does
@@ -99,6 +99,8 @@ details and publishes a new ID if recovered contents change. A declared legacy
 contract lacking required sidecars is incomparable, not itself a transient read
 failure; it stays discoverable without expiring an otherwise healthy view. New,
 changed or removed completion references invalidate through discovery identity.
+An issued presentation ID binds the input key and snapshot contents, so removing
+a redundant discovery reference changes the ID even when the projected lines match.
 Healthy cached views remain frozen in memory and do not continuously rehash
 immutable output bodies; out-of-contract in-place disk damage is detected on the
 next cold computation, input change or eviction, not by every warm poll.
