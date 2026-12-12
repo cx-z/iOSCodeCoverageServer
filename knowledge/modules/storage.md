@@ -138,6 +138,11 @@ and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
 
+An exact completed-object hit may omit private bundle index and snapshot files.
+The publisher proves canonical index SHA/size and actual source payloads against
+the bound fixed inventory, checks fresh class metadata and revalidates the
+pinned completion. Reader formats and persistent role names stay the same.
+
 A03b3 can clone the freshly matched gzip role from a sibling fixed object on
 macOS. The new fixed completion still binds an ordinary local gzip and its own
 descriptor, with all existing physical and logical read duties. See

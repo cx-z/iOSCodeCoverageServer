@@ -261,6 +261,10 @@ class AndroidStructureStorageTests(unittest.TestCase):
         from ioscoverage.storage.reports import MAX_REPORT_JSON_BYTES
         self._assert_analyzer_publication_and_replay(MAX_REPORT_JSON_BYTES+1)
 
+    def test_nonzero_helper_exit_retains_command_evidence(self):
+        """Keep the rejected attempt’s Java command, then allow an exact retry."""
+        self._assert_analyzer_publication_and_replay(helper_exit=7)
+
     def test_missing_or_malformed_intermediates_fail_before_success(self):
         """Consumption must finish before a trimmed completion can be issued."""
         for name in ('method-lines.tsv','jacoco.xml'):
@@ -291,7 +295,7 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self._assert_analyzer_publication_and_replay(source_projection=True)
 
     def _assert_analyzer_publication_and_replay(self, raw_size=None, damaged=None, formal_stream_failure=False,
-                                                raw_stream_failure=False, source_projection=False):
+                                                raw_stream_failure=False, source_projection=False, helper_exit=0):
         """Run publication/recovery with ordinary, oversized or failed-stream evidence."""
         from ioscoverage.analysis.android.analyzer import AndroidCycleAnalyzer
         from ioscoverage.analysis.command_runner import EvidenceCommandRunner
@@ -331,7 +335,9 @@ class AndroidStructureStorageTests(unittest.TestCase):
         snapshot = dict(cycle=dict(id=cycle,head_sha=manifest['git_sha'],project='fixture'), builds=[build],runs=[run])
         def helper(runner, label, arguments, **kwargs):
             """Emit a small valid graph and counter stream without compiling a fixture."""
-            runner.records.append(dict(label=label))
+            runner.records.append(dict(label=label,exit_code=helper_exit))
+            if helper_exit:
+                return SimpleNamespace(returncode=helper_exit)
             engine = Path(arguments[7])
             engine.mkdir()
             if '--skip-method-structure' not in arguments:
@@ -377,11 +383,18 @@ class AndroidStructureStorageTests(unittest.TestCase):
              patch('ioscoverage.storage.android_raw.write',side_effect=write_raw_output), \
              patch.object(analyzer, '_diff',return_value=([],dict(covered=0,measurable=0),[])), \
              patch.object(EvidenceCommandRunner, 'run',autospec=True,side_effect=helper) as invoked:
-            if damaged:
-                with self.assertRaises(CycleAnalysisOrchestrationError):
+            if damaged or helper_exit:
+                failed_root = self.root/'analysis/.failed'
+                previous_commands = set(failed_root.glob('*/commands.json'))
+                with self.assertRaises(CycleAnalysisOrchestrationError) as failure:
                     analyzer._analyze(snapshot,independent=True)
+                self.assertEqual(failure.exception.code,
+                    'android_helper_failed' if helper_exit else 'android_input_or_mapping_invalid')
                 self.assertFalse(list((self.root/'analysis/android-build'/cycle).glob('*/*/complete.json')))
+                commands, = set(failed_root.glob('*/commands.json')) - previous_commands
+                self.assertEqual(json.loads(commands.read_bytes()),[dict(label='jacoco',exit_code=helper_exit)])
                 damaged = None
+                helper_exit = 0
                 invoked.reset_mock()
             with patch.object(analyzer,'_diff',side_effect=AssertionError('independent diff ran')), \
                     patch('ioscoverage.analysis.android.analyzer.publish_sources',side_effect=AssertionError('independent source presentation ran')):

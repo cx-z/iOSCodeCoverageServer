@@ -88,13 +88,17 @@ reads fresh XML/raw/metadata with the exact external graph through
 `structure_storage.rows`, exhausting bounded gzip/descriptor validation without
 materializing a plaintext file. It never borrows a prior classification.
 
-`externalize(..., external_graph=...)` explicitly authorizes omission of only the
-two gzip/descriptor roles. Every other staged fixed role must still match its
-exact physical descriptor; missing roles, local graph mirrors and changed
-completion/roles reject. The pinned completion is revalidated before reference
-publication and the object/ancestors re-fsynced. Losing a dependency after lookup
-cannot trigger generation, adoption or repair. The existing worker/runtime lease
-owns these invocation-local values; no global proof cache is introduced.
+`externalize(..., external_graph=...)` authorizes omission of the gzip and
+descriptor staging roles. When the caller also supplies the current validated
+`bundle`, it may omit the three index copies and source snapshots. The publisher
+derives the canonical index bytes including the final newline and hashes each
+actual snapshot payload. It compares the complete role inventory and every
+physical SHA and size with the pinned fixed completion, including the freshly
+staged class metadata. Missing roles, mismatched bytes, and unexpected staged
+mirrors reject publication. The publisher revalidates the pinned completion and
+re-fsyncs the object and ancestry before publishing an independent reference.
+Losing a dependency after lookup fails the attempt. The worker/runtime lease
+owns these invocation-local values.
 
 On absence, the default helper emits the complete original TSV; fresh
 classification finishes before deterministic compression and complete object
@@ -103,16 +107,16 @@ intermediates after freezing facts. For a new fixed identity,
 fixed roles move into private object staging, exact role/source/logical checks
 finish, and the existing publisher fsyncs files/completion/directories, atomically
 renames and fsyncs destination ancestry. Only then can an independent reference
-be published. Reuse fully validates the completed object, compares **all generated staged
-physical role descriptors** to it (all roles on first/full mode; all non-graph
-roles plus the explicitly bound external graph on A03b2 hits) and re-fsyncs the object/ancestry. Equal input
-identity with different produced bytes fails; it never replaces the object.
+be published. Full staging against an existing exact object compares every staged
+fixed role with the completed object and re-fsyncs the object and ancestry. Equal
+input identity with different produced bytes fails.
 Dependent files/completion and ancestry use the existing durable publisher.
 Completed independent replay also resolves and re-fsyncs its external object.
 
 Missing/damaged/truncated roles, substituted completion, wrong Build/input/tool or
 policy, logical descriptor mismatch, extra roles, traversal and symlinks reject.
-Failure preserves old success and accepted inputs. A crash may leave an unknown
+Failure preserves old success and accepted inputs. An independent failure
+retains the available helper command records with its staged files. A crash may leave an unknown
 completed orphan or unpublished failure staging; this task never automatically
 retires, repairs or adopts an unknown namespace. An exact completed object can be
 validated and reused during retry; partial objects cannot. Old results are never

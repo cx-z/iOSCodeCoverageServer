@@ -6,7 +6,7 @@ import shutil
 from unittest.mock import patch
 
 from ioscoverage.analysis.android import fixed_storage
-from ioscoverage.analysis.android.publication import file_identity
+from ioscoverage.analysis.android.publication import encoded,file_identity
 from ioscoverage.storage.android_fixed_contract import GRAPH_OUTPUTS,object_directory
 from ioscoverage.storage.reports import CoverageReportError
 from tests.lifecycle import test_android_shared_fixed as shared
@@ -88,6 +88,55 @@ class AndroidGraphReuseTests(shared.AndroidSharedFixedTests):
         marker = self.fixed['directory']/'complete.json'
         marker.write_bytes(marker.read_bytes()+b'\n')
         with self.assertRaises(ValueError):fixed_storage.externalize(self.store,staged,self.inputs,external_graph=dependency)
+
+    def test_exact_bundle_roles_match_without_private_files(self):
+        """Only the verified graph and actual bundle bytes can replace fixed mirrors."""
+        stage = self.stage()
+        dependency = fixed_storage.lookup(self.store,self.inputs)
+        bundle = {}
+        for name in fixed_storage.BUNDLE_INDEX_ROLES:
+            index = json.loads((stage/name).read_bytes())
+            bundle[name] = json.dumps(index,indent=2).encode()
+            (stage/name).unlink()
+        source_index = json.loads(bundle['source-index.json'])
+        for index, source in enumerate(source_index['files']):
+            source['archive_path'] = f'fixture-source/{index}'
+            snapshot = stage/'source-snapshots'/source['sha256']
+            bundle[source['archive_path']] = (dependency['directory'] / snapshot.relative_to(stage)).read_bytes()
+        for snapshot in (stage/'source-snapshots').iterdir():
+            snapshot.unlink()
+        # The fixture stores no archive_path. Bind its actual fixed source index
+        # to the same exact inventory the real archive supplies.
+        index_role = dependency['directory']/'source-index.json'
+        index_role.write_bytes(encoded(source_index)+b'\n')
+        completion = dependency['directory']/'complete.json'
+        marker = json.loads(completion.read_bytes())
+        marker['outputs']['source-index.json'] = file_identity(index_role)
+        completion.write_bytes(encoded(marker)+b'\n')
+        dependency = fixed_storage.lookup(self.store,self.inputs)
+        bundle['source-index.json'] = json.dumps(source_index,indent=2).encode()
+
+        source_key = source_index['files'][0]['archive_path']
+        for key, bad in ((source_key,b'changed source'), ('class-index.json',b'{}'),
+                         ('build-chain.json',b'{}')):
+            with self.subTest(role=key):
+                changed = {**bundle, key:bad}
+                with self.assertRaises(ValueError):
+                    fixed_storage.externalize(self.store,stage,self.inputs,external_graph=dependency,bundle=changed)
+        metadata = stage/'engine/class-metadata.tsv'
+        metadata_bytes = metadata.read_bytes()
+        metadata.write_bytes(metadata_bytes+b'drift')
+        with self.assertRaises(ValueError):
+            fixed_storage.externalize(self.store,stage,self.inputs,external_graph=dependency,bundle=bundle)
+        metadata.write_bytes(metadata_bytes)
+        mirror = stage/'class-index.json'
+        mirror.write_bytes((dependency['directory']/mirror.name).read_bytes())
+        with self.assertRaises(ValueError):
+            fixed_storage.externalize(self.store,stage,self.inputs,external_graph=dependency,bundle=bundle)
+        mirror.unlink()
+        self.assertEqual(fixed_storage.externalize(self.store,stage,self.inputs,external_graph=dependency,bundle=bundle),
+                         dependency)
+        self.assertEqual([p.name for p in stage.rglob('*') if p.is_file()],['fixed-reference.json'])
 
     def test_lookup_fsync_failure_is_not_a_miss(self):
         """A completed object must re-establish durability before skip is authorized."""

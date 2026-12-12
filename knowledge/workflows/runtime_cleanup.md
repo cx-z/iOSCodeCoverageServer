@@ -134,6 +134,10 @@ and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
 
+Exact-hit bundle role reuse affects private producer staging. Offline A07 still
+walks and reproofs every physical role in the pinned fixed tree, including all
+bundle indexes and snapshots, after candidate isolation.
+
 A03b3 clones have one independent inode per fixed object. A07 continues binding
 the full fixed tree for each fixed completion. Physical extents shared by the
 filesystem are released according to the lifetime of all of its owners.

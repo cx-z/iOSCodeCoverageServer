@@ -85,6 +85,7 @@ class AndroidCycleAnalyzer:
         if not runs:
             raise CycleAnalysisOrchestrationError("build_selection","current_build_has_no_analyzable_runs","Current Android Build has no uploaded Runs")
         staging = Path(tempfile.mkdtemp(prefix="android-",dir=self._staging_root()))
+        runner = None
         try:
             manifest = json.loads(build["manifest_json"])
             if identity(manifest) != build["manifest_sha256"] or manifest["build_id"] != build["id"] or manifest["cycle_id"] != cycle["id"]:
@@ -218,16 +219,14 @@ class AndroidCycleAnalyzer:
                 exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
                 shutil.rmtree(originals)
                 write(staging / "inputs.json",inputs)
-                try:
-                    for name in ('source-index.json','class-index.json','build-chain.json'):
+                android_raw.write(staging / "line-evidence.json",inputs,dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
+                    instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
+                if external_graph is None:
+                    from .fixed_storage import BUNDLE_INDEX_ROLES
+                    for name in BUNDLE_INDEX_ROLES:
                         write(staging / name,json.loads(bundle[name]))
-                    android_raw.write(staging / "line-evidence.json",inputs,dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
-                        instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
                     from .history import publish_snapshots
                     publish_snapshots(staging,bundle)
-                except Exception:
-                    write(staging/'commands.json',runner.records)
-                    raise
             else:
                 # Only invocation-local duties are copied. Fixed roles resolve
                 # through the exact verified current raw, never a latest pointer.
@@ -278,12 +277,12 @@ class AndroidCycleAnalyzer:
                         (staging/name).unlink()
                     from .fixed_storage import externalize
                     fixed = externalize(store,staging,inputs,external_graph=external_graph,
+                                        bundle=bundle if external_graph is not None else None,
                                         clone_diagnostics=clone_diagnostics)
                 finally:
-                    # The worker's command evidence is retained even when publication fails.
                     if clone_diagnostics and runner.records:
                         runner.records[-1]['fixed_graph_clone'] = clone_diagnostics
-                    write(staging/'commands.json',runner.records)
+                write(staging/'commands.json',runner.records)
                 outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
                 validate_outputs(inputs,outputs)
                 validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
@@ -306,6 +305,13 @@ class AndroidCycleAnalyzer:
         finally:
             # Retain unpublished failure evidence and every original input.
             if staging.exists():
+                commands = staging/'commands.json'
+                if runner is not None and runner.records and not commands.exists():
+                    try:
+                        write(commands,runner.records)
+                    except OSError:
+                        # Retain the available files and preserve the analysis error.
+                        pass
                 failure = self.root / ".failed"
                 failure.mkdir(exist_ok=True)
                 staging.rename(failure / staging.name)
