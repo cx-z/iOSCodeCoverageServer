@@ -3,7 +3,8 @@
 import json
 
 from ioscoverage.storage.android_evidence import load
-from ioscoverage.storage.android_independent_contract import INTERMEDIATE_STORAGE,validate_outputs
+from ioscoverage.storage.android_independent_contract import (INTERMEDIATE_STORAGE,TRIMMED_INTERMEDIATE_STORAGE,
+    MERGED_EXEC,validate_outputs)
 from ioscoverage.storage.android_selection import metadata,replacement_reason,selection
 from ioscoverage.storage.reports import CoverageReportStore,CoverageReportError
 from tests.lifecycle import test_android_raw_independent as raw
@@ -46,12 +47,28 @@ class AndroidConsumedIndependentTests(raw.AndroidRawIndependentTests):
         with self.assertRaises(ValueError):validate_outputs(inputs,{k:v for k,v in outputs.items() if k!='engine/merged.exec'})
         for name in ('engine/method-lines.tsv','engine/jacoco.xml'):
             with self.assertRaises(ValueError):validate_outputs(inputs,dict(outputs,**{name:dict(size=0,sha256='0'*64)}))
+        trimmed = dict(inputs,intermediate_storage=TRIMMED_INTERMEDIATE_STORAGE)
+        with self.assertRaises(ValueError):validate_outputs(trimmed,outputs)
+        validate_outputs(trimmed,{k:v for k,v in outputs.items() if k!=MERGED_EXEC})
+
+    def test_v2_reads_without_exec_and_keeps_v1_incomparable(self):
+        """New retention cannot excuse a missing v1 merged file."""
+        inputs = json.loads((self.new/'inputs.json').read_bytes())
+        trimmed = self.publish(dict(inputs,intermediate_storage=TRIMMED_INTERMEDIATE_STORAGE))
+        refs = {r['input_set_sha256']:r for r in self.refs()}
+        store = CoverageReportStore(self.paths.analysis_dir,None)
+        items = {d.name:metadata(self.paths.analysis_dir,self.cycle,refs[d.name])
+                 for d in (self.new,trimmed)}
+        self.assertEqual(replacement_reason(items[self.new.name],items[trimmed.name]),'identity_or_policy_differs')
+        (self.new/MERGED_EXEC).unlink()
+        with self.assertRaises(CoverageReportError):load(store,self.cycle,refs[self.new.name])
+        load(store,self.cycle,refs[trimmed.name])
 
 
 class AndroidConsumedFormalTests(formal.AndroidFormalRawReferenceTests):
     """Repeat exact references, mixed history, recovery and quarantine protection."""
 
-    intermediate_storage = INTERMEDIATE_STORAGE
+    intermediate_storage = TRIMMED_INTERMEDIATE_STORAGE
 
     def test_old_full_raw_and_new_trimmed_history_close_without_cross_policy_replacement(self):
         """Mix actual policy absence/presence and both graph representations."""
@@ -63,15 +80,16 @@ class AndroidConsumedFormalTests(formal.AndroidFormalRawReferenceTests):
         full_inputs.pop('independent_format')
         old_full = self.f.publish(full_inputs)
         old_raw = self.f.publish(dict(old_inputs,structure_storage=GRAPH_FORMAT))
+        v1_raw = self.f.publish(dict(old_inputs,intermediate_storage=INTERMEDIATE_STORAGE))
         previous,_ = self.formal(old_raw)
         history = [dict(build_id=self.f.build,git_sha=old_inputs['git_sha'],input_sha=d.name,
-            completion_sha=file_identity(d/'complete.json')['sha256']) for d in (old_full,old_raw)]
+            completion_sha=file_identity(d/'complete.json')['sha256']) for d in (old_full,old_raw,v1_raw)]
         current,_ = self.formal(self.f.new,history)
         self.store._load_state(self.f.cycle,self.state(previous))
         self.store._load_state(self.f.cycle,self.state(current))
         plan = self.f.cleaner.run()
         retained = {x['reference']['input_set_sha256']:x['reasons'] for x in plan['retained']}
-        for directory in (old_full,old_raw):
+        for directory in (old_full,old_raw,v1_raw):
             self.assertIn('formal_history_completion',retained[directory.name])
         self.assertIn('formal_current_or_recovery',retained[self.f.new.name])
         self.assertTrue(all('formal_dependency_unproven' not in why for why in retained.values()))

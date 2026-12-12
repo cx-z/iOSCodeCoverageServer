@@ -25,22 +25,15 @@ echo "Recompiling Python sources..."
   "${PROJECT_ROOT}/scripts/stop_coverage_server.py"
 CONSOLE_LOG="$(/usr/bin/python3 - <<'PY'
 from ioscoverage.server.deployment import ServerDeploymentConfiguration
+from ioscoverage.server.log_retention import retained_log_dir
 try:
     paths = ServerDeploymentConfiguration.load().runtime_paths
-    paths.logs_dir.mkdir(parents=True, exist_ok=True)
-    # Both files must be appendable before the old service is stopped.
-    for log_file in (paths.server_log, paths.logs_dir / "server-console.log"):
-        with log_file.open("a", encoding="utf-8"):
-            pass
-    print(paths.logs_dir / "server-console.log")
+    print(retained_log_dir(paths.logs_dir) / "server-console.log")
 except (OSError, ValueError) as error:
     raise SystemExit(str(error))
 PY
 )"
 readonly CONSOLE_LOG
-# Check write permission before stopping the previous service.
-: >> "${CONSOLE_LOG}"
-"${PROJECT_ROOT}/stop_coverage_server.sh"
 
 # Bound process inspection as well as HTTP polling; failure is never treated as readiness.
 listener_owned() {
@@ -58,17 +51,35 @@ PYCODE
 # Use an independent session/process group, not just a background job in this shell's group.
 server_pid="$(/usr/bin/python3 - "${PROJECT_ROOT}" "${CONSOLE_LOG}" "${LISTEN_HOST}" "${LISTEN_PORT}" <<'PYCODE'
 from pathlib import Path
+import os
 import signal
 import subprocess
 import sys
+import time
+from contextlib import ExitStack
+from ioscoverage.server.log_retention import CONSOLE_CAPTURE_ENV, open_bucket, publish_alias
 root = Path(sys.argv[1])
 signal.signal(signal.SIGHUP, signal.SIG_IGN)
-with open(sys.argv[2], "ab", buffering=0) as console:
-    process = subprocess.Popen(
-        [sys.executable, "-u", str(root / "server.py"), "--host", sys.argv[3], "--port", sys.argv[4]],
-        cwd=str(root), stdin=subprocess.DEVNULL, stdout=console, stderr=subprocess.STDOUT,
-        start_new_session=True, close_fds=True,
-    )
+console_path = Path(sys.argv[2])
+try:
+    with ExitStack() as buckets:
+        prepared = []
+        now = time.time()
+        for name in ("server.log", console_path.name):
+            segment, fd = open_bucket(console_path.parent, name, now)
+            buckets.callback(os.close, fd)
+            publish_alias(segment, fd, name, preflight=True)
+            prepared.append((segment, fd, name))
+        subprocess.run([str(root / "stop_coverage_server.sh")], stdout=sys.stderr, check=True)
+        for segment, fd, name in prepared:
+            publish_alias(segment, fd, name)
+        process = subprocess.Popen(
+            [sys.executable, "-u", str(root / "server.py"), "--host", sys.argv[3], "--port", sys.argv[4]],
+            cwd=str(root), stdin=subprocess.DEVNULL, stdout=prepared[-1][1], stderr=subprocess.STDOUT,
+            start_new_session=True, close_fds=True, env=dict(os.environ, **{CONSOLE_CAPTURE_ENV: "1"}),
+        )
+except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    raise SystemExit(str(error))
 print(process.pid)
 PYCODE
 )"

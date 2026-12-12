@@ -21,9 +21,9 @@ def write_log(
     logger.log(level, json.dumps(record, ensure_ascii=False, separators=(",", ":")))
 
 def configure_logging(log_file: Path) -> logging.Logger:
-    """Creates console and append-only file handlers for the foreground server."""
+    """Creates console and structured handlers for the current retained log."""
 
-    resolved_log_file = log_file.resolve()
+    resolved_log_file = log_file.absolute()
     resolved_log_file.parent.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger("ios_coverage_server")
     logger.setLevel(logging.INFO)

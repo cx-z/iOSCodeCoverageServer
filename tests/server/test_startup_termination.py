@@ -136,7 +136,7 @@ class StartupTerminationTests(unittest.TestCase):
                         self.assertTrue((root / "owners-closed").exists())
                         with RuntimeProcessLock(paths.server_lock):
                             pass
-                        events = [json.loads(line)["event"] for line in paths.server_log.read_text().splitlines()]
+                        events = [json.loads(line)["event"] for line in (paths.logs_dir / "retained/server.log").read_text().splitlines()]
                         self.assertIn("server_stopped", events)
                         if mode == "startup":
                             self.assertNotIn("server_started", events)

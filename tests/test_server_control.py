@@ -152,13 +152,15 @@ class ServerControlTests(unittest.TestCase):
     def test_background_start_preserves_failure_order_and_detaches_output(self):
         """Runs isolated copied scripts with fake socket probes and an owned dummy service."""
         source = control.PROJECT_ROOT / "scripts/start_coverage_server.sh"
-        for failure in ("compile", "log", "log-permission", "console-permission", "stop", "process", "notready", None):
+        for failure in ("compile", "log", "log-permission", "console-permission", "structured-bucket", "console-bucket", "stop", "process", "notready", None):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / "scripts").mkdir()
                 (root / "ioscoverage/server").mkdir(parents=True)
                 (root / "ioscoverage/__init__.py").touch()
                 (root / "ioscoverage/server/__init__.py").touch()
+                log_source = control.PROJECT_ROOT / "ioscoverage/server/log_retention.py"
+                (root / "ioscoverage/server/log_retention.py").write_bytes(log_source.read_bytes())
                 (root / "scripts/stop_coverage_server.py").write_text("# fixture\n")
                 (root / "ioscoverage/module.py").write_text("def broken(:\n" if failure == "compile" else "VALUE = 1\n")
                 (root / "ioscoverage/server/deployment.py").write_text(
@@ -169,12 +171,22 @@ class ServerControlTests(unittest.TestCase):
                     "        return SimpleNamespace(runtime_paths=SimpleNamespace(logs_dir=root/'runtime/logs', server_log=root/'runtime/logs/server.log'))\n"
                 )
                 if failure == "log":
-                    (root / "runtime/logs/server.log").mkdir(parents=True)
+                    (root / "runtime/logs/retained/server.log").mkdir(parents=True)
+                if failure in ("structured-bucket", "console-bucket"):
+                    from ioscoverage.server.log_retention import BUCKET_SECONDS
+                    directory = root / "runtime/logs/retained"
+                    directory.mkdir(parents=True)
+                    name = "server.log" if failure == "structured-bucket" else "server-console.log"
+                    (directory / "server.log").touch()
+                    (directory / "server-console.log").touch()
+                    begin = int(time.time()) // BUCKET_SECONDS * BUCKET_SECONDS
+                    for bucket in (begin, begin + BUCKET_SECONDS):
+                        (directory / f"{name}.{bucket}").mkdir()
                 existing_log = None
                 blocked_log = None
                 if failure in ("log-permission", "console-permission"):
                     name = "server.log" if failure == "log-permission" else "server-console.log"
-                    blocked_log = root / "runtime/logs" / name
+                    blocked_log = root / "runtime/logs/retained" / name
                     blocked_log.parent.mkdir(parents=True, exist_ok=True)
                     existing_log = blocked_log.open("a")
                     blocked_log.chmod(0o400)
@@ -204,15 +216,15 @@ class ServerControlTests(unittest.TestCase):
                                             env=dict(os.environ, PYTHONPYCACHEPREFIX=str(root / "pycache")))
                     match = re.search(r"PID (\d+)", result.stdout + result.stderr)
                     pid = int(match.group(1)) if match else None
-                    if failure in ("compile", "log", "log-permission", "console-permission"):
+                    if failure in ("compile", "log", "log-permission", "console-permission", "structured-bucket", "console-bucket"):
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertNotIn("STOP_MARKER", result.stdout)
+                        self.assertNotIn("STOP_MARKER", result.stdout + result.stderr)
                         if existing_log is not None:
                             existing_log.write("old writer remains active\n")
                             existing_log.flush()
                     elif failure == "stop":
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("STOP_MARKER", result.stdout)
+                        self.assertIn("STOP_MARKER", result.stdout + result.stderr)
                         self.assertFalse(ready.exists())
                     elif failure in ("process", "notready"):
                         self.assertNotEqual(result.returncode, 0)
@@ -230,8 +242,8 @@ class ServerControlTests(unittest.TestCase):
                         self.assertIn("background", result.stdout)
                         self.assertNotIn("NEW_CODE_LOADED", result.stdout)
                         self.assertIn("--noproxy\n*\n", (root / "health-args").read_text())
-                    if failure not in ("compile", "log", "log-permission", "console-permission", "stop"):
-                        console = (root / "runtime/logs/server-console.log").read_text()
+                    if failure not in ("compile", "log", "log-permission", "console-permission", "structured-bucket", "console-bucket", "stop"):
+                        console = (root / "runtime/logs/retained/server-console.log").read_text()
                         self.assertIn("NEW_CODE_LOADED", console)
                         self.assertIn("RAW_ERROR_OUTPUT", console)
                 finally:

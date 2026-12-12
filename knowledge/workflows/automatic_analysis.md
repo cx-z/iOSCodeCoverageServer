@@ -18,3 +18,13 @@ If formal selection fails with no current Build or no analyzable current-Build R
 P1 engine dispatch occurs before input selection, independent-evidence publication or any LLVM analyzer call. Android dispatches to analysis/android only with the validated operator-owned helper installation; otherwise it returns engine_dispatch/android_analysis_not_available, preserving input and previous success. Unsupported persisted engine combinations fail closed. The installed helper validates each exec against same-Build originals and publishes completion-protected JaCoCo line evidence; cross-Build inheritance/MR projection remain T11/T12.
 
 Android generation requests use the same SQLite transaction as new analyzable input. AnalysisScheduler.notify_persisted only wakes existing durable work; it never changes generation. Existing startup queued/running recovery handles crashes before the HTTP wakeup. This adds no second queue or client/server negotiation.
+
+Android dispatch precedes LLVM orchestration workspace creation. Android owns
+its own publication staging. The shared orchestrator lazily creates a workspace
+on an error that needs a bounded `cycle-latest/.failed` record.
+
+The process adapter allows a new analysis after confirming the previous process
+group is absent and archiving its owned Android diagnostic workspace. Startup
+relocates managed remnants only after acquiring the runtime lease. This
+changes the lifetime of unpublished attachments and leaves published recovery
+paths tied to the existing completions.

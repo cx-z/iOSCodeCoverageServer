@@ -3,6 +3,8 @@
 
 FORMAT = 'android-independent-raw/1'
 INTERMEDIATE_STORAGE = 'android-consumed-intermediates/1'
+TRIMMED_INTERMEDIATE_STORAGE = 'android-consumed-intermediates/2'
+MERGED_EXEC = 'engine/merged.exec'
 CONSUMED_OUTPUTS = frozenset(('engine/method-lines.tsv', 'engine/jacoco.xml'))
 RAW_OUTPUTS = frozenset(('inputs.json', 'summary.json', 'line-evidence.json',
     'source-classification.json', 'source-index.json', 'class-index.json',
@@ -18,9 +20,11 @@ def required_outputs(inputs):
     policy(inputs)
     required = RAW_OUTPUTS if 'independent_format' in inputs else LEGACY_OUTPUTS
     if 'intermediate_storage' in inputs:
-        if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
+        storage = inputs['intermediate_storage']
+        if storage == INTERMEDIATE_STORAGE:
+            required = required | {MERGED_EXEC}
+        elif storage != TRIMMED_INTERMEDIATE_STORAGE:
             raise ValueError('unsupported Android intermediate storage')
-        required = required | {'engine/merged.exec'}
     if 'fixed_storage' in inputs:
         from .android_fixed_contract import FORMAT as FIXED_FORMAT,FIXED_OUTPUTS,REFERENCE
         if inputs['fixed_storage'] != FIXED_FORMAT or inputs.get('independent_format') != FORMAT:
@@ -33,9 +37,10 @@ def validate_intermediates(inputs, outputs):
     """An explicit consumed policy forbids mirrors; absence preserves old duties."""
     if 'intermediate_storage' not in inputs:
         return
-    if inputs['intermediate_storage'] != INTERMEDIATE_STORAGE:
+    storage = inputs['intermediate_storage']
+    if storage not in (INTERMEDIATE_STORAGE, TRIMMED_INTERMEDIATE_STORAGE):
         raise ValueError('unsupported Android intermediate storage')
-    if CONSUMED_OUTPUTS & outputs.keys() or 'engine/merged.exec' not in outputs:
+    if CONSUMED_OUTPUTS & outputs.keys() or (MERGED_EXEC in outputs) != (storage == INTERMEDIATE_STORAGE):
         raise ValueError('invalid Android consumed intermediate outputs')
 
 

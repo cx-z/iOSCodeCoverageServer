@@ -2,8 +2,11 @@
 
 import json
 import sqlite3
+import time
+from itertools import chain
 
 from ioscoverage.analysis.android.publication import identity
+from ioscoverage.lifecycle.analysis_diagnostics import managed_failed_inputs, unresolved_staging
 from ioscoverage.lifecycle.cleanup import RuntimeCleanupError, RuntimeDataCleaner, _FixedAnalysisState
 from ioscoverage.lifecycle.runtime_lock import RuntimeProcessLock, RuntimeLockError
 from ioscoverage.lifecycle.secure_delete import SecureRuntimeDeletion, SecureDeletionError
@@ -171,7 +174,9 @@ class AndroidIndependentCleaner:
                 raise ValueError('Android orchestration ownership differs')
             markers.append(dict(relative=str(directory.relative_to(self.paths.root)),completion=file_identity(directory/'complete.json')))
         # Failed attempts retain their declared proof sources for diagnosis too.
-        for path in sorted((self.paths.analysis_dir/'.failed').glob('*/inputs.json')):
+        legacy = sorted((self.paths.analysis_dir/'.failed').glob('*/inputs.json'))
+        managed = managed_failed_inputs(self.paths.analysis_dir,cycle_id,time.time())
+        for path in chain(legacy,managed):
             inputs = store._load_json(path)
             if inputs.get('cycle_id') != cycle_id:
                 continue
@@ -237,8 +242,7 @@ class AndroidIndependentCleaner:
                         or any(r['cycle_id']==cycle_id and r['state']=='pending_build' for r in runs.values())):
                     raise ValueError('pending or running Android work')
                 blocked = 'staged_recovery_work'
-                staging = self.paths.analysis_dir/'.staging'
-                if staging.exists() and any(staging.iterdir()):
+                if unresolved_staging(self.paths.analysis_dir):
                     raise ValueError('staged recovery work exists')
                 blocked = 'unhandled_recovery_pointer'
                 # New/unknown reference namespaces must not silently authorize deletion.

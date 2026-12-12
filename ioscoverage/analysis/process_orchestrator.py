@@ -2,12 +2,14 @@
 """Process-isolated production boundary for one Cycle orchestration attempt."""
 
 import json
+import logging
 import os
 import signal
 import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
 
@@ -15,6 +17,7 @@ from ioscoverage.analysis.orchestrator import (
     CycleAnalysisOrchestrationError,
     CycleAnalysisOrchestrationResult,
 )
+from ioscoverage.lifecycle.analysis_diagnostics import ATTEMPT_ENV, finish_attempt, workspace
 from ioscoverage.lifecycle.runtime_lock import RUNTIME_LOCK_LEASE_FD_ENV
 
 
@@ -36,6 +39,7 @@ class ProcessCycleAnalysisOrchestrator:
         terminate_grace_seconds: float = TERMINATE_GRACE_SECONDS,
         kill_grace_seconds: float = KILL_GRACE_SECONDS,
         runtime_lock_descriptor: Optional[int] = None,
+        diagnostic_finisher: Callable[..., None] = finish_attempt,
     ):
         """Captures trusted startup configuration and an optional test command boundary."""
 
@@ -55,13 +59,43 @@ class ProcessCycleAnalysisOrchestrator:
             except OSError as error:
                 raise ValueError("runtime lock descriptor is invalid") from error
         self.runtime_lock_descriptor = runtime_lock_descriptor
+        self._diagnostic_finisher = diagnostic_finisher
         self._lock = threading.Lock()
         self._active: Optional[subprocess.Popen] = None
+        self._unconfirmed_attempt: Optional[Path] = None
         self._stopping = False
 
     def analyze(self, cycle_id: str) -> CycleAnalysisOrchestrationResult:
-        """Executes one attempt without allowing shutdown to leave child commands alive."""
+        """Archives only the workspace belonging to a confirmed stopped process group."""
+        self.has_active_process_group()
+        attempt_id = uuid.uuid4().hex
+        try:
+            directory = workspace(self.runtime_root / "analysis", cycle_id, attempt_id)
+        except (FileNotFoundError, ValueError):
+            directory = None
+        try:
+            result = self._analyze(cycle_id, attempt_id, directory)
+        except CycleAnalysisOrchestrationError as error:
+            if error.code != "analysis_worker_termination_failed":
+                self._finish_diagnostics(directory, error.stage, error.code, error.message)
+            raise
+        self._finish_diagnostics(directory, "orchestration", "analysis_leftover_workspace",
+                                 "Android analysis left unpublished work")
+        return result
 
+    def _finish_diagnostics(self, directory: Optional[Path], stage: str, code: str, message: str) -> None:
+        """Keeps an I/O error in diagnostic housekeeping out of generation state."""
+        if directory is not None:
+            try:
+                self._diagnostic_finisher(directory, stage=stage, code=code, message=message)
+            except (OSError, ValueError, KeyError, TypeError):
+                logging.getLogger("ios_coverage_server").warning(
+                    "Android diagnostic workspace could not be archived")
+
+    def _analyze(
+        self, cycle_id: str, attempt_id: str, directory: Optional[Path]
+    ) -> CycleAnalysisOrchestrationResult:
+        """Executes one attempt without allowing shutdown to leave child commands alive."""
         with self._lock:
             if self._stopping:
                 raise self._cancelled_error()
@@ -71,6 +105,7 @@ class ProcessCycleAnalysisOrchestrator:
                 self._active = None
             command = list(self.command_factory(cycle_id))
             environment = dict(os.environ)
+            environment[ATTEMPT_ENV] = attempt_id
             environment.pop(RUNTIME_LOCK_LEASE_FD_ENV, None)
             inherited_descriptors = ()
             if self.runtime_lock_descriptor is not None:
@@ -118,8 +153,15 @@ class ProcessCycleAnalysisOrchestrator:
             with self._lock:
                 if self._active is process:
                     self._active = None
-        if termination_error is not None or not group_stopped:
+        if not group_stopped:
+            with self._lock:
+                if self._active is process:
+                    self._unconfirmed_attempt = directory
             raise self._termination_failed_error() from termination_error
+        if termination_error is not None:
+            error = self._termination_failed_error()
+            self._finish_diagnostics(directory, error.stage, error.code, error.message)
+            raise error from termination_error
 
         with self._lock:
             stopping = self._stopping
@@ -177,12 +219,9 @@ class ProcessCycleAnalysisOrchestrator:
             process = self._active
         if process is None:
             return
-        if not self._group_exists(process.pid):
-            with self._lock:
-                if self._active is process:
-                    self._active = None
-            return
-        self._stop_process_group(process)
+        if self._group_exists(process.pid):
+            self._stop_process_group(process)
+        self.has_active_process_group()
 
     def has_active_process_group(self) -> bool:
         """Reports and clears only a process group proven to contain no members."""
@@ -196,6 +235,11 @@ class ProcessCycleAnalysisOrchestrator:
         with self._lock:
             if self._active is process:
                 self._active = None
+                directory, self._unconfirmed_attempt = self._unconfirmed_attempt, None
+            else:
+                directory = None
+        self._finish_diagnostics(directory, "orchestration", "analysis_worker_termination_failed",
+                                 "Android analysis worker did not stop within its grace period")
         return False
 
     def _stop_process_group(self, process: subprocess.Popen) -> None:

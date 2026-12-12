@@ -25,6 +25,10 @@ No SQL, artifact persistence, LLVM, Git diff, cumulative mapping, page business-
 - `http/routes/pages.py`: keeps `/login/` and `/cycles/` as data-free shells, with Session-aware temporary redirects between authentication and workbench; machine Bearer credentials never open the workbench.
 - `http/routes/integrations.py`: strict read-only MR resolver protocol conversion.
 - `ioscoverage/server/logging.py`: redacted JSON-line logging.
+  `server/log_retention.py` switches the structured writer and shell launcher
+  console descriptors independently under `logs/retained/`. The 15-minute
+  UTC bucket expiry and failure handling are defined in
+  [the retention contract](../../docs/android_consumed_intermediates.md#failed-work-and-logs).
 
 ## Inputs, outputs, dependencies
 

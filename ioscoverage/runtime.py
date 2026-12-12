@@ -84,6 +84,9 @@ class RuntimePaths:
     def prepare_directories(self) -> None:
         """Creates only the fixed runtime containers required by the service."""
 
+        if self.analysis_dir.is_symlink():
+            raise RuntimeConfigurationError("runtime analysis directory must be a physical directory")
+
         for path in (
             self.config_dir,
             self.state_dir,

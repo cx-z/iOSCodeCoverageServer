@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -598,6 +599,21 @@ class CycleAnalysisOrchestratorTests(unittest.TestCase):
         failures = list((self.workspace.analysis / "cycle-latest" / ".failed").rglob("failure.json"))
         self.assertEqual(len(failures), 1)
         self.assertFalse(any(path.name == "complete.json" for path in failures[0].parent.rglob("*")))
+
+    def test_android_dispatch_only_creates_outer_staging_for_failure_evidence(self):
+        """Android success and replay do not leave an unused LLVM workspace."""
+        registry = SimpleNamespace(require=lambda _: SimpleNamespace(platform="android", coverage_engine="jacoco"))
+        configuration = replace(self.workspace.configuration, project_registry=registry)
+        orchestrator = CycleAnalysisOrchestrator(configuration)
+        outer = self.workspace.analysis / "cycle-latest"
+        with patch("ioscoverage.analysis.android.analyzer.AndroidCycleAnalyzer.analyze", return_value="android") as analyze:
+            self.assertEqual(orchestrator.analyze(self.workspace.cycle_id), "android")
+            self.assertFalse((outer / ".staging").exists())
+            analyze.side_effect = CycleAnalysisOrchestrationError("android_helper", "android_helper_failed", "fixture")
+            self._assert_failure(orchestrator, "android_helper", "android_helper_failed")
+        self.assertFalse(list((outer / ".staging").iterdir()))
+        failure, = (outer / ".failed").rglob("failure.json")
+        self.assertEqual(json.loads(failure.read_bytes())["error"], "android_helper_failed")
 
     def test_sqlite_and_data_bytes_are_read_only(self):
         """Changes only analysis output, never service persistence."""

@@ -18,7 +18,7 @@ from ioscoverage.analysis.scheduler import AnalysisScheduler
 from ioscoverage.storage import android_raw
 from ioscoverage.storage.analysis_state import AnalysisStateStore
 from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED
-from ioscoverage.storage.android_independent_contract import FORMAT,INTERMEDIATE_STORAGE
+from ioscoverage.storage.android_independent_contract import FORMAT,INTERMEDIATE_STORAGE,TRIMMED_INTERMEDIATE_STORAGE
 from ioscoverage.analysis.android.structure_storage import FORMAT as GRAPH
 from ioscoverage.storage.android_formal_contract import DELTA_FORMAT
 from ioscoverage.storage.reports import CoverageReportStore
@@ -49,6 +49,7 @@ class AndroidOrchestrationReplayTests(unittest.TestCase):
         (build_dir/'manifest.json').write_bytes(publication.encoded(manifest)+b'\n')
         build.update(manifest_json=json.dumps(manifest),manifest_sha256=publication.identity(manifest))
         raw_inputs=dict(f.inputs,manifest_sha256=build['manifest_sha256'],structure_storage=GRAPH,
+            intermediate_storage=TRIMMED_INTERMEDIATE_STORAGE,
             runs=sorted(f.run_inputs,key=lambda r:r['id']))
         # The producer leaves unmapped lines out of canonical raw evidence.
         raw_evidence = android_raw.load(f.old/'line-evidence.json', raw_inputs)

@@ -60,6 +60,7 @@ class AnalysisConfiguration:
     developer_dir: Path = DEFAULT_DEVELOPER_DIR
     project_registry: Optional[ProjectRegistry] = None
     repository_path: Optional[Path] = None
+    android_attempt_id: Optional[str] = None
 
     @classmethod
     def for_runtime_root(cls, runtime_root: Path) -> "AnalysisConfiguration":

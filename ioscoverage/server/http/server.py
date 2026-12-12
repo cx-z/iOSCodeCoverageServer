@@ -17,10 +17,12 @@ class ProbeHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, server_address: Tuple[str, int], config: ProbeConfig, termination_requested=None):
+    def __init__(self, server_address: Tuple[str, int], config: ProbeConfig, termination_requested=None,
+                 *, diagnostic_retention=None):
         """Binds under deferred signals; finishes startup cleanup before honoring stop intent."""
 
         self.config = config
+        self._diagnostic_retention = diagnostic_retention
         self._termination_requested = termination_requested or (lambda: False)
         super().__init__(server_address, ProbeRequestHandler)
         try:
@@ -28,7 +30,7 @@ class ProbeHTTPServer(ThreadingHTTPServer):
                 self.config.analysis_state_store.recover_interrupted()
                 self.config.runtime_cleanup_manager.run_startup_cleanup()
             for worker in (self.config.analysis_scheduler, self.config.runtime_cleanup_manager,
-                           self.config.repository_sync_service):
+                           self.config.repository_sync_service, self._diagnostic_retention):
                 if self._termination_requested():
                     break
                 if worker is not None:
@@ -64,6 +66,11 @@ class ProbeHTTPServer(ThreadingHTTPServer):
                                   running_cycle=self.config.analysis_scheduler.running_cycle)
                         errors.append(AnalysisSchedulerError(
                             "analysis_shutdown_incomplete", "background analysis could not be stopped safely"))
+                except BaseException as error:
+                    errors.append(error)
+            if self._diagnostic_retention is not None:
+                try:
+                    self._diagnostic_retention.shutdown()
                 except BaseException as error:
                     errors.append(error)
         finally:

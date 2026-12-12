@@ -60,6 +60,22 @@ Cleanup resolves each incorporated payload from its hash-validated metadata via 
 
 P1 protects Cycles containing non-LLVM Builds from LLVM compaction eligibility, including unknown platform/engine values. Android APK/bundle/exec inputs remain intact; full Android lifecycle policy is T14. Existing iOS retained evidence and deletion barriers are unchanged.
 
+## Android failure diagnostics
+
+The process adapter archives stopped, owner-scoped Android staging under
+`analysis/.failed/android-attempt-<cycle>-<attempt>`. Bootstrap recovers owned
+staging under the runtime lease before starting analysis. The parent queues a
+confirmed stopped attempt with its original failure time when archival I/O
+fails. The online diagnostic retention thread retries that record before
+scanning already recorded attempts and expires only the closed attachment
+directory after 72 hours,
+using the durable failure timestamp. The bounded failure record is permanent.
+A07 uses the same cutoff for the diagnostic edge of its exact Cycle, including
+when a physical expiry sweep has not run yet. Published report, history, and
+recovery protection remains in the A07 proof. Unknown staging and legacy failed
+dependencies keep the existing conservative behavior. See
+[diagnostic lifecycle](../../docs/android_consumed_intermediates.md#failed-work-and-logs).
+
 ## Explicit Android independent cleanup
 
 `cleanup_runtime_data.py --android-independent --plan <private-file>` routes only
@@ -87,17 +103,11 @@ Legacy full/raw-1 formal derivation remains unchanged. No online cache authorize
 this proof or deletion; candidate/keeper trees still revalidate after isolation.
 
 
-New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.
-The helper still emits method-lines/XML in private staging; normalization and
-classification freeze raw counters/contributors and source-bound decisions before
-fsynced staged pruning and atomic success publication. New completions omit only
-those two files; merged exec and all compiler/source/history duties remain.
-Readers validate this policy through the existing independent/formal contracts.
-Selection compares the full non-Run identity, so different trim policies cannot
-substitute. Current-raw derivation preserves it, and offline cleanup protects exact
-formal/history/recovery dependencies without an online cache. Old declared files
-remain mandatory; no old completion is rewritten. See
-`docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+Formal current-raw derivation and selection preserve the exact intermediate
+policy. The offline cleaner protects the original completion identity and its
+declared outputs. The diagnostic expiry above applies only to managed closed
+attachments and their diagnostic references. See
+[consumed intermediates](../../docs/android_consumed_intermediates.md).
 
 
 `android-formal-fixed-reference/1` extends the same exact current-raw dependency

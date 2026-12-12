@@ -86,7 +86,7 @@ class CycleAnalysisOrchestrator:
 
         cycle_id = self._normalize_uuid(cycle_id, "cycle_id", "snapshot")
         started_at = self._utc_now()
-        staging_dir = self._make_staging_directory(cycle_id)
+        staging_dir = None
         identity_sha: Optional[str] = None
         stage = "snapshot"
         try:
@@ -100,6 +100,8 @@ class CycleAnalysisOrchestrator:
                     raise CycleAnalysisOrchestrationError("engine_dispatch", "unsupported_coverage_engine", "Unsupported project engine")
             if any(build.get("platform", "ios") != "ios" or build.get("coverage_engine", "llvm") != "llvm" for build in snapshot["builds"]):
                 raise CycleAnalysisOrchestrationError("engine_dispatch", "unsupported_coverage_engine", "Build engine is unsupported by LLVM analysis")
+            # Android owns its own publication staging. Only LLVM needs this workspace.
+            staging_dir = self._make_staging_directory(cycle_id)
             if self.snapshot_observer is not None:
                 self.snapshot_observer(snapshot)
 
@@ -778,16 +780,18 @@ class CycleAnalysisOrchestrator:
 
     def _publish_failure(
         self,
-        staging_dir: Path,
+        staging_dir: Optional[Path],
         cycle_id: str,
         identity_sha: Optional[str],
         error: CycleAnalysisOrchestrationError,
     ) -> None:
         """Publishes bounded failure evidence outside every success directory."""
 
-        if not staging_dir.exists():
-            return
         try:
+            if staging_dir is None:
+                staging_dir = self._make_staging_directory(cycle_id)
+            elif not staging_dir.exists():
+                return
             self._write_json(
                 staging_dir / "failure.json",
                 {
@@ -808,7 +812,8 @@ class CycleAnalysisOrchestrator:
             os.rename(str(staging_dir), str(destination))
             self._fsync_directory(parent)
         except Exception:
-            shutil.rmtree(str(staging_dir), ignore_errors=True)
+            if staging_dir is not None:
+                shutil.rmtree(str(staging_dir), ignore_errors=True)
 
     def _make_staging_directory(self, cycle_id: str) -> Path:
         """Creates one unpublished same-filesystem staging directory."""

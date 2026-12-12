@@ -393,6 +393,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 self.assertFalse(list((self.root/'analysis/android-build'/cycle).glob('*/*/complete.json')))
                 commands, = set(failed_root.glob('*/commands.json')) - previous_commands
                 self.assertEqual(json.loads(commands.read_bytes()),[dict(label='jacoco',exit_code=helper_exit)])
+                if not helper_exit:
+                    self.assertEqual((commands.parent/'engine/merged.exec').read_bytes(),b'merged exec fixture')
                 damaged = None
                 helper_exit = 0
                 invoked.reset_mock()
@@ -405,6 +407,8 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 self.assertNotIn(name,independent.summary)
             self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
             commands = json.loads((independent.output_directory/'commands.json').read_bytes())
+            self.assertEqual(commands[0]['merged_exec'],
+                dict(size=len(b'merged exec fixture'),sha256=hashlib.sha256(b'merged exec fixture').hexdigest()))
             self.assertEqual(commands[0]['fixed_graph_clone'], dict(
                 outcome='no_candidate' if sys.platform == 'darwin' else 'unsupported', rejected_candidates=0))
             from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed
@@ -419,7 +423,10 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 with self.assertRaises(CoverageReportError) as bounded:
                     CoverageReportStore(self.root/'analysis',None)._load_json(raw_path)
                 self.assertEqual(bounded.exception.code,'report_file_too_large')
+            failed_before = set((self.root/'analysis/.failed').glob('*'))
             self.assertTrue(analyzer._analyze(snapshot,independent=True).idempotent_replay)
+            self.assertEqual(set((self.root/'analysis/.failed').glob('*')),failed_before)
+            self.assertFalse(list((self.root/'analysis/.staging').iterdir()))
             with patch.object(analyzer,'_finish',side_effect=OSError('post Cycle publication interruption')), \
                     patch('ioscoverage.storage.android_formal_evidence.encode',side_effect=AssertionError('production materialized overlay')):
                 with self.assertRaises(CycleAnalysisOrchestrationError) as interrupted:
@@ -438,14 +445,13 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(json.loads((formal_directory/'inputs.json').read_bytes())['formal_format'],DELTA_FORMAT)
             self.assertIn('source-classification.json',formal_outputs)
             formal_inputs = json.loads((formal_directory/'inputs.json').read_bytes())
-            from ioscoverage.storage.android_independent_contract import INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS
+            from ioscoverage.storage.android_independent_contract import TRIMMED_INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS,MERGED_EXEC
             for directory in (independent.output_directory,formal_directory):
-                self.assertEqual(json.loads((directory/'inputs.json').read_bytes())['intermediate_storage'],INTERMEDIATE_STORAGE)
+                self.assertEqual(json.loads((directory/'inputs.json').read_bytes())['intermediate_storage'],TRIMMED_INTERMEDIATE_STORAGE)
                 complete = json.loads((directory/'complete.json').read_bytes())
-                for name in CONSUMED_OUTPUTS:
+                for name in CONSUMED_OUTPUTS | {MERGED_EXEC}:
                     self.assertNotIn(name,complete['outputs'])
                     self.assertFalse((directory/name).exists())
-                self.assertEqual((directory/'engine/merged.exec').read_bytes(),b'merged exec fixture')
             self.assertEqual(formal_inputs['current_raw']['export'],file_identity(independent.output_directory/'line-evidence.json'))
             self.assertFalse((formal_directory/'formal-line-evidence.json').exists())
             self.assertIn(OUTPUT,formal_outputs)
@@ -457,8 +463,11 @@ class AndroidStructureStorageTests(unittest.TestCase):
             self.assertEqual(helper_count,1)
             result = analyzer._analyze(snapshot)
             self.assertEqual(invoked.call_count, helper_count)
+            failed_before = set((self.root/'analysis/.failed').glob('*'))
             self.assertTrue(analyzer._analyze(snapshot).idempotent_replay)
             self.assertEqual(invoked.call_count, helper_count)
+            self.assertEqual(set((self.root/'analysis/.failed').glob('*')),failed_before)
+            self.assertFalse(list((self.root/'analysis/.staging').iterdir()))
             CoverageReportStore(self.root/'analysis',None)._validate_result_directory(
                 result.output_directory,'complete.json','orchestration_input_sha256',result.orchestration_input_sha256)
             self.assertEqual((run_dir/'payload.exec').read_bytes(), b'accepted immutable exec boundary')
@@ -493,6 +502,17 @@ class AndroidStructureStorageTests(unittest.TestCase):
                 self.assertEqual(file_identity(independent.output_directory/'complete.json'),old_completion)
                 self.assertEqual((late_dir/'payload.exec').read_bytes(),b'accepted immutable exec boundary')
                 self.assertTrue(list((self.root/'analysis/.failed').glob('*/line-evidence.json')))
+                failed_root = self.root/'analysis/.failed'
+                attempts = set(failed_root.iterdir())
+                with patch('ioscoverage.analysis.android.analyzer.publish',side_effect=OSError('before rename')):
+                    with self.assertRaises(CycleAnalysisOrchestrationError):
+                        analyzer.analyze(later)
+                failed, = set(failed_root.iterdir()) - attempts
+                self.assertFalse((failed/MERGED_EXEC).exists())
+                self.assertTrue((failed/'fixed-reference.json').is_file())
+                self.assertEqual(json.loads((failed/'commands.json').read_bytes())[0]['merged_exec'],
+                    commands[0]['merged_exec'])
+                self.assertEqual(set((self.root/'analysis/android-build').glob('*/*/*/complete.json')),completed_before)
             absent = dict(later,cycle=dict(snapshot['cycle'],head_sha='e'*40))
             with self.assertRaises(CycleAnalysisOrchestrationError) as failed:
                 analyzer.analyze(absent)

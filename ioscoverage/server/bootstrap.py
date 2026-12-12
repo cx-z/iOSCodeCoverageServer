@@ -3,6 +3,8 @@
 
 import argparse
 import logging
+import os
+from contextlib import ExitStack
 import secrets
 import uuid
 from pathlib import Path
@@ -26,6 +28,8 @@ from ioscoverage.server.repository_sync import (
     RepositorySyncService,
 )
 from ioscoverage.server.logging import configure_logging, write_log
+from ioscoverage.server.log_retention import CONSOLE_CAPTURE_ENV, LogRetention
+from ioscoverage.lifecycle.analysis_diagnostics import AnalysisDiagnosticRetention, finish_attempt, recover_stopped_attempts
 from ioscoverage.server.termination import TerminationSignals
 from ioscoverage.storage.analysis_state import AnalysisStateStore, AnalysisStateStoreError
 from ioscoverage.storage.accounts import AccountStore, AccountStoreError
@@ -77,6 +81,10 @@ def create_server(
     analysis_state_store = AnalysisStateStore(runtime_paths.database)
     account_store = AccountStore(runtime_paths.database)
     report_store = CoverageReportStore(runtime_paths.analysis_dir, analysis_state_store)
+    diagnostics = None
+    if runtime_process_lock is not None and runtime_process_lock.is_acquired:
+        recover_stopped_attempts(runtime_paths.analysis_dir)
+        diagnostics = AnalysisDiagnosticRetention(runtime_paths.analysis_dir)
     cancel_active_analysis = None
     active_analysis_check = None
     if start_analysis_scheduler and analysis_orchestrator_factory is None:
@@ -84,6 +92,7 @@ def create_server(
             runtime_paths.root,
             project_registry.to_document(),
             developer_dir or DEFAULT_DEVELOPER_DIR,
+            diagnostic_finisher=diagnostics.finish_attempt if diagnostics is not None else finish_attempt,
             runtime_lock_descriptor=(
                 runtime_process_lock.lease_descriptor
                 if runtime_process_lock is not None
@@ -154,7 +163,8 @@ def create_server(
         merge_request_coverage_resolver=merge_request_coverage_resolver,
         repository_sync_service=repository_sync_service,
     )
-    return ProbeHTTPServer((host, port), config, termination_requested=termination_requested)
+    return ProbeHTTPServer((host, port), config, termination_requested=termination_requested,
+                           diagnostic_retention=diagnostics)
 
 
 def parse_arguments(arguments=None) -> argparse.Namespace:
@@ -201,11 +211,14 @@ def main() -> None:
     ):
         raise SystemExit("operator, packaging, and Run upload tokens must be different")
     gitlab_client = GitLabMRClient(paths.gitlab_token, registry)
-    logger = configure_logging(paths.server_log)
     runtime_lock = RuntimeProcessLock(paths.server_lock)
-    with TerminationSignals() as termination:
+    with TerminationSignals() as termination, ExitStack() as log_lifecycle:
         try:
             runtime_lock.acquire()
+            logs = log_lifecycle.enter_context(LogRetention(
+                paths.logs_dir, capture_console=os.environ.get(CONSOLE_CAPTURE_ENV) == "1"))
+            logger = configure_logging(logs.directory / "server.log")
+            logs.start(logger)
             server = create_server(
                 arguments.host, arguments.port, operator_token, paths, registry,
                 arguments.max_file_mib * 1024 * 1024, logger,
@@ -217,7 +230,9 @@ def main() -> None:
                 anonymous_read=deployment.anonymous_read,
                 termination_requested=lambda: termination.requested,
             )
-        except (ArtifactValidationError, AnalysisStateStoreError, AccountStoreError, ProjectRegistryError, RuntimeLockError) as error:
+        except (ArtifactValidationError, AnalysisStateStoreError, AccountStoreError, ProjectRegistryError,
+                RuntimeLockError, OSError, ValueError) as error:
+            log_lifecycle.close()
             runtime_lock.release()
             raise SystemExit(getattr(error, "message", str(error)))
         try:
@@ -248,6 +263,7 @@ def main() -> None:
             # Keep TERM/INT deferred while cleanup deletion and worker groups are joined.
             server.server_close()
             write_log(logger, "server_stopped", instance_id=server.config.instance_id)
+            log_lifecycle.close()
             runtime_lock.release()
 
 

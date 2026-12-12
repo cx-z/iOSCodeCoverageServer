@@ -8,11 +8,12 @@ import shutil
 import tempfile
 
 from ioscoverage.analysis.command_runner import EvidenceCommandRunner
+from ioscoverage.lifecycle.analysis_diagnostics import workspace
 from ioscoverage.analysis.diff.git_diff_parser import parse_name_status_z,parse_unified_zero_patch
 from ioscoverage.storage.android_bundle import read_archive,validate_bundle
 from ioscoverage.storage.android_contract import run_matches_build
 from ioscoverage.storage.android_independent_contract import (FORMAT as INDEPENDENT_FORMAT,
-    INTERMEDIATE_STORAGE,CONSUMED_OUTPUTS,validate_outputs,validate_snapshots)
+    TRIMMED_INTERMEDIATE_STORAGE,MERGED_EXEC,CONSUMED_OUTPUTS,validate_outputs,validate_snapshots)
 from . import toolchain
 from .lines import normalize
 from .build_sources import FORMAT as SOURCE_PROJECTION_FORMAT, publish_sources
@@ -25,6 +26,7 @@ from ioscoverage.analysis.mapping.file_classification import is_non_instrumented
 
 # A compatible writer rollback sets this to None and keeps both readers.
 SOURCE_PROJECTION = SOURCE_PROJECTION_FORMAT
+INTERMEDIATE_POLICY = TRIMMED_INTERMEDIATE_STORAGE
 
 
 class AndroidCycleAnalyzer:
@@ -84,7 +86,7 @@ class AndroidCycleAnalyzer:
                 and r["state"] == "uploaded" and r["analyzable"] and not r["error_message"]]
         if not runs:
             raise CycleAnalysisOrchestrationError("build_selection","current_build_has_no_analyzable_runs","Current Android Build has no uploaded Runs")
-        staging = Path(tempfile.mkdtemp(prefix="android-",dir=self._staging_root()))
+        staging = None
         runner = None
         try:
             manifest = json.loads(build["manifest_json"])
@@ -122,7 +124,7 @@ class AndroidCycleAnalyzer:
             inputs['independent_format'] = INDEPENDENT_FORMAT
             from ioscoverage.storage import android_raw
             inputs['raw_storage'] = android_raw.OCCURRENCE_FORMAT
-            inputs['intermediate_storage'] = INTERMEDIATE_STORAGE
+            inputs['intermediate_storage'] = INTERMEDIATE_POLICY
             from ioscoverage.storage.android_fixed_contract import FORMAT as FIXED_STORAGE
             inputs['fixed_storage'] = FIXED_STORAGE
             inputs['historical_evidence'] = [{k:e[k] for k in ('build_id','git_sha','input_sha','completion_sha')} for e in historical]
@@ -180,6 +182,7 @@ class AndroidCycleAnalyzer:
                 sync_result(final_cycle)
                 sync_result(final_orchestration)
                 return CycleAnalysisOrchestrationResult(result_sha,final_orchestration,summary,True)
+            staging = Path(tempfile.mkdtemp(prefix="android-",dir=self._staging_root(cycle["id"])))
             if final_cycle.exists():
                 from ioscoverage.storage.reports import CoverageReportStore
                 complete = store._validate_result_directory(final_cycle,"complete.json","cycle_input_set_sha256",result_sha)
@@ -282,10 +285,16 @@ class AndroidCycleAnalyzer:
                 finally:
                     if clone_diagnostics and runner.records:
                         runner.records[-1]['fixed_graph_clone'] = clone_diagnostics
+                validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
+                if INTERMEDIATE_POLICY == TRIMMED_INTERMEDIATE_STORAGE:
+                    merged = staging/MERGED_EXEC
+                    # Bind an exact reconstruction target before removing the private copy.
+                    runner.records[-1]['merged_exec'] = file_identity(merged)
                 write(staging/'commands.json',runner.records)
+                if INTERMEDIATE_POLICY == TRIMMED_INTERMEDIATE_STORAGE:
+                    merged.unlink()
                 outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
                 validate_outputs(inputs,outputs)
-                validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])
             else:
                 # Recheck the persistent dependency at the publication boundary.
                 raw = resolve(store,inputs)
@@ -296,7 +305,7 @@ class AndroidCycleAnalyzer:
             publish(staging,final_cycle,"cycle_input_set_sha256",result_sha)
             if independent:
                 return CycleAnalysisOrchestrationResult(result_sha,final_cycle,summary,False)
-            staging = Path(tempfile.mkdtemp(prefix="android-orchestration-",dir=self._staging_root()))
+            staging = Path(tempfile.mkdtemp(prefix="android-orchestration-",dir=self._staging_root(cycle["id"])))
             return self._finish(staging,final_cycle,final_orchestration,summary,result_sha)
         except CycleAnalysisOrchestrationError:
             raise
@@ -304,17 +313,26 @@ class AndroidCycleAnalyzer:
             raise CycleAnalysisOrchestrationError("android_analysis","android_input_or_mapping_invalid","Android immutable input, source mapping or publication failed") from error
         finally:
             # Retain unpublished failure evidence and every original input.
-            if staging.exists():
-                commands = staging/'commands.json'
-                if runner is not None and runner.records and not commands.exists():
-                    try:
-                        write(commands,runner.records)
-                    except OSError:
-                        # Retain the available files and preserve the analysis error.
-                        pass
-                failure = self.root / ".failed"
-                failure.mkdir(exist_ok=True)
-                staging.rename(failure / staging.name)
+            if staging is not None and staging.exists():
+                if not any(staging.iterdir()):
+                    staging.rmdir()
+                else:
+                    self._retain_failed_staging(staging,runner)
+
+    def _retain_failed_staging(self,staging,runner):
+        """Preserve an unpublished attempt with files and any available command records."""
+        commands = staging/'commands.json'
+        if runner is not None and runner.records and not commands.exists():
+            try:
+                write(commands,runner.records)
+            except OSError:
+                # Retain the available files and preserve the analysis error.
+                pass
+        if self.configuration.android_attempt_id is not None:
+            return  # The parent archives the scoped attempt after the group exits.
+        failure = self.root / ".failed"
+        failure.mkdir(exist_ok=True)
+        staging.rename(failure / staging.name)
 
     def _finish(self,staging,cycle_directory,orchestration_directory,summary,result_sha):
         """Complete a verified Cycle publication, including post-rename crash recovery."""
@@ -342,8 +360,11 @@ class AndroidCycleAnalyzer:
         publish(staging,orchestration_directory,"orchestration_input_sha256",result_sha)
         return CycleAnalysisOrchestrationResult(result_sha,orchestration_directory,orchestration,False)
 
-    def _staging_root(self):
+    def _staging_root(self, cycle_id):
+        """Scopes actual writes to the worker attempt when running under the server."""
         root = self.root / ".staging"
+        if self.configuration.android_attempt_id is not None:
+            root = workspace(self.root, cycle_id, self.configuration.android_attempt_id) / "attachments"
         root.mkdir(parents=True,exist_ok=True)
         return root
 

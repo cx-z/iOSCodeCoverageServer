@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Mapping
@@ -12,6 +13,7 @@ from ioscoverage.analysis.orchestrator import (
     CycleAnalysisOrchestrator,
 )
 from ioscoverage.analysis.single_build.analyzer import AnalysisConfiguration
+from ioscoverage.lifecycle.analysis_diagnostics import ATTEMPT_ENV
 from ioscoverage.lifecycle.runtime_lock import (
     RuntimeLockError,
     validate_inherited_runtime_lock,
@@ -60,6 +62,7 @@ def execute(arguments: argparse.Namespace) -> Mapping[str, object]:
         analysis_root=paths.analysis_dir / "single-build",
         project_registry=registry,
         developer_dir=Path(arguments.developer_dir).resolve(),
+        android_attempt_id=os.environ.get(ATTEMPT_ENV),
     )
     result = CycleAnalysisOrchestrator(configuration).analyze(arguments.cycle_id)
     return {

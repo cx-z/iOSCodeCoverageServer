@@ -88,17 +88,10 @@ Unknown D8 shapes fail explicitly, without source/module exclusions.
 `android_independent_contract.py` owns `android-independent-raw/1` output duties. New-format loading requires canonical input identity, physical completion, graph and completion-declared frozen snapshots. Selection compares raw summaries without a diff, while legacy full pairs retain frozen diff comparison. Formats/policies never substitute implicitly; missing new duties are retryable proof failures. `android_formal_contract.py` owns `android-formal-raw-reference/1`: exact current raw input, physical completion and full export binding. Writers/cleanup validate all raw outputs; report reads validate external completion/input/export alongside formal local outputs. Fallback names the actual raw input/export, never inherited-only counters. Recovery strips formal-only fields before matching exact raw inputs; legacy recovery remains unchanged. Complete raw export SHA and the existing cache/Future/offline proof boundaries are unchanged. See `docs/android_independent_storage.md`.
 
 
-New Android inputs may carry `intermediate_storage: android-consumed-intermediates/1`.
-The helper still emits method-lines/XML in private staging; normalization and
-classification freeze raw counters/contributors and source-bound decisions before
-fsynced staged pruning and atomic success publication. New completions omit only
-those two files; merged exec and all compiler/source/history duties remain.
-Readers validate this policy through the existing independent/formal contracts.
-Selection compares the full non-Run identity, so different trim policies cannot
-substitute. Current-raw derivation preserves it, and offline cleanup protects exact
-formal/history/recovery dependencies without an online cache. Old declared files
-remain mandatory; no old completion is rewritten. See
-`docs/android_consumed_intermediates.md` for consumption and rollback boundaries.
+Versioned Android intermediate policies define which outputs each completion
+must declare. Old completions retain their original file validation, and formal
+current-independent derivation preserves the exact intermediate policy. See
+[consumed intermediates](../../docs/android_consumed_intermediates.md).
 
 
 `android_formal_contract.py` also owns `android-formal-fixed-reference/1`: the

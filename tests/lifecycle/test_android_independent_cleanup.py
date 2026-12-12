@@ -118,6 +118,9 @@ class AndroidIndependentCleanupTests(unittest.TestCase):
         if inputs.get('intermediate_storage'):
             for name in ('engine/method-lines.tsv','engine/jacoco.xml'):
                 values.pop(name)
+        from ioscoverage.storage.android_independent_contract import MERGED_EXEC,TRIMMED_INTERMEDIATE_STORAGE
+        if inputs.get('intermediate_storage') == TRIMMED_INTERMEDIATE_STORAGE:
+            values.pop(MERGED_EXEC)
         dependency = None
         if inputs.get('fixed_storage') and getattr(self,'reuse_graph',False):
             from ioscoverage.analysis.android.fixed_storage import lookup

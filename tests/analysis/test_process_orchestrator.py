@@ -83,6 +83,81 @@ class ProcessCycleAnalysisOrchestratorTests(unittest.TestCase):
         self.assertEqual(result.orchestration_input_sha256, "a" * 64)
         self.assertTrue(result.idempotent_replay)
 
+    def test_stopped_attempt_does_not_delay_other_cycle_or_retry(self):
+        """Retain partial diagnostics even as the same scheduler continues."""
+        paths, registry, first = self._runtime_cycle()
+        store = CoverageStore(paths.database, paths.data_dir, registry, object())
+        second = store.create_cycle(dict(schema_version=1, project="ExampleApp",
+            target_branch="main", base_sha="1" * 40, head_sha="3" * 40))["id"]
+        self.assertNotEqual(first, second)
+        failure = """
+import os, sys
+from pathlib import Path
+from ioscoverage.lifecycle.analysis_diagnostics import ATTEMPT_ENV, workspace
+root = Path(sys.argv[1])
+staged = workspace(root, sys.argv[2], os.environ[ATTEMPT_ENV]) / 'attachments/android-work'
+staged.mkdir(parents=True)
+(staged / 'jacoco.stderr.txt').write_text('available failure detail')
+os._exit(7)
+"""
+        lines = dict.fromkeys(("changed_new_side", "measurable", "covered", "uncovered", "not_measurable",
+                              "unknown", "deleted_excluded", "covered_with_inherited_evidence"), 0)
+        summary = dict(cycle_input_set_sha256="a" * 64, current_build_id=first,
+                       cumulative_summary=dict(lines=lines, changed_line_coverage_percent=None))
+        success = dict(status="complete", result=dict(orchestration_input_sha256="a" * 64,
+            output_directory=str(paths.analysis_dir), summary=summary, idempotent_replay=False))
+        fail_once = {first}
+
+        def command(cycle_id):
+            if cycle_id in fail_once:
+                fail_once.remove(cycle_id)
+                return (sys.executable, "-c", failure, str(paths.analysis_dir), cycle_id)
+            return (sys.executable, "-c", "import json; print(json.dumps({!r}))".format(success))
+
+        states = AnalysisStateStore(paths.database)
+        with RuntimeProcessLock(paths.server_lock) as lease:
+            orchestrator = ProcessCycleAnalysisOrchestrator(paths.root, registry.to_document(),
+                self.root, command_factory=command, runtime_lock_descriptor=lease.lease_descriptor)
+            scheduler = AnalysisScheduler(states, lambda: orchestrator,
+                cancel_active_analysis=orchestrator.cancel_active,
+                active_analysis_check=orchestrator.has_active_process_group)
+            scheduler.start()
+            try:
+                def wait(cycle_id, status):
+                    deadline = time.monotonic() + 5
+                    while states.get_state(cycle_id)["status"] != status and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertEqual(states.get_state(cycle_id)["status"], status)
+                scheduler.request_analysis(first, "manual_retry")
+                scheduler.request_analysis(second, "manual_retry")
+                wait(first, "failed")
+                wait(second, "succeeded")
+                scheduler.request_analysis(first, "manual_retry")
+                wait(first, "succeeded")
+                self.assertEqual(list((paths.analysis_dir / ".staging").iterdir()), [])
+                archived, = (paths.analysis_dir / ".failed").glob(f"android-attempt-{first}-*")
+                self.assertTrue((archived / "failure.json").is_file())
+                self.assertIn("available failure detail", (archived / "attachments/android-work/jacoco.stderr.txt").read_text())
+            finally:
+                self.assertTrue(scheduler.shutdown(timeout=3))
+
+    def test_stop_failure_preserves_error_code_when_final_probe_confirms_exit(self):
+        """Report the shared termination error and archive under the exit proof."""
+        process = Mock(pid=12345)
+        process.communicate.return_value = ("", "")
+        orchestrator = self._orchestrator(lambda _cycle: ())
+        cycle_id = "addfbaf2-5a85-4e15-a399-b308734099e3"
+        with patch("ioscoverage.analysis.process_orchestrator.subprocess.Popen", return_value=process), \
+             patch.object(orchestrator, "_group_exists", side_effect=(True, False)), \
+             patch.object(orchestrator, "_stop_process_group", side_effect=RuntimeError("late stop failure")), \
+             patch.object(orchestrator, "_finish_diagnostics") as archive:
+            with self.assertRaises(CycleAnalysisOrchestrationError) as caught:
+                orchestrator.analyze(cycle_id)
+        self.assertEqual(caught.exception.code, "analysis_worker_termination_failed")
+        archive.assert_called_once()
+        self.assertIn(cycle_id, archive.call_args.args[0].name)
+        self.assertFalse(orchestrator.has_active_process_group())
+
     def test_shutdown_kills_child_that_ignores_termination(self):
         """Escalates to process-group kill and returns without an infinite join."""
 

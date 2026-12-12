@@ -85,12 +85,13 @@ Missing bound external raw rejects the
 formal read; no completion or historical identity is rewritten for recovery.
 
 
-Android consumed-intermediate storage is explicit in immutable inputs. Only private
-staging may lose method-lines/XML after raw/classification facts are fsynced;
-new success declares the retained set. Old completion-declared outputs remain
-mandatory. The trim policy is preserved in formal current-raw derivation and
-non-Run selection identity; it cannot authorize cross-policy substitution or
-in-place mutation. Merged exec and original inputs remain retained.
+Android consumed-intermediate storage is explicit in immutable inputs.
+Pruning is limited to the producer's private staging after the relevant facts
+are durable. The v2 writer freezes the merged exec receipt before removing the
+serialized copy. The v1 and legacy readers still verify declared physical
+outputs. Formal current-raw derivation and selection preserve the policy
+identity, and existing completion identities stay immutable. The exact
+original Android APK, bundle and Run exec inputs remain retained.
 
 A03b1 `inputs.fixed_storage: android-independent-fixed-reference/1` preserves
 raw/1 local raw/classification/merged-exec duties and replaces fixed local roles

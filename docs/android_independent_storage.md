@@ -28,7 +28,7 @@ physical SHA/size verification remain unchanged.
 | `formal-line-evidence.json` | Formal producer; legacy selection compares bytes; history/MR use raw instead | Do not write the no-history duplicate for new independent |
 | `cumulative-line-coverage.json`, summary `lines`, `per_file`, percentage | Formal report reader; legacy selection compares frozen diff | Do not run independent `_diff` or write its display results |
 | XML and method-lines | Helper/normalization/classification | Generate and fully consume in staging; `android-consumed-intermediates/1` omits them from new success |
-| merged exec | Same-Build helper diagnostics | Retain; later A06 subitems may evaluate cache policy |
+| merged exec | Same-Build helper diagnostics | v1 retains it. v2 records exact size/SHA-256 in commands and prunes the private copy after consumption |
 
 The branch precedes formal history/diff/full-source calculation. Files are never
 produced merely to be hidden or deleted later. Formal consumes the verified current independent raw and publishes its own
