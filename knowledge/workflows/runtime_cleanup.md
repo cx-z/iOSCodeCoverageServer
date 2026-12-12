@@ -134,6 +134,10 @@ and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
 
+A03b3 clones have one independent inode per fixed object. A07 continues binding
+the full fixed tree for each fixed completion. Physical extents shared by the
+filesystem are released according to the lifetime of all of its owners.
+
 
 For `android-formal-evidence-delta/1`, offline formal dependency planning also
 validates the reconstructed complete proof and declared historical owners. The

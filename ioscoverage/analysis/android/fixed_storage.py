@@ -6,6 +6,7 @@ import tempfile
 from ioscoverage.storage.android_fixed_contract import (FORMAT,REFERENCE,is_fixed_output,
     fixed_inputs,object_directory,validate_roles,resolve,resolve_object,GRAPH_OUTPUTS)
 from .publication import identity,file_identity,write,publish,sync_result
+from .fixed_graph_clone import clone_matching_graph, GZIP_ROLE, DESCRIPTOR_ROLE
 
 
 def lookup(store, inputs):
@@ -20,13 +21,16 @@ def lookup(store, inputs):
     return resolved
 
 
-def externalize(store, staging, inputs, *, external_graph=None):
+def externalize(store, staging, inputs, *, external_graph=None, clone_diagnostics=None):
     """Reuse exact completed bytes or publish a new immutable same-Build object.
 
     The existing worker/runtime lease excludes concurrent writers. All state is
     invocation-local. Unknown interrupted objects/staging are retained, never
     repaired or retired. Reuse revalidates and re-fsyncs before dependent success.
     """
+    if clone_diagnostics is None:
+        clone_diagnostics = {}
+    clone_diagnostics.update(outcome='failure', rejected_candidates=0)
     destination = object_directory(store,inputs)
     roles = {p.relative_to(staging).as_posix():file_identity(p) for p in staging.rglob('*')
              if p.is_file() and is_fixed_output(p.relative_to(staging).as_posix())}
@@ -44,9 +48,12 @@ def externalize(store, staging, inputs, *, external_graph=None):
             (staging/name).rename(target)
         write(temporary/'inputs.json',fixed_inputs(inputs))
         validate_roles(store,temporary,{**roles,'inputs.json':file_identity(temporary/'inputs.json')})
-        # Full logical verification precedes publishing even the fixed object.
+        clone_matching_graph(store, destination.parent, temporary, roles[GZIP_ROLE], clone_diagnostics)
+        # Bind the exact bytes consumed by the full logical proof before publication.
         from .structure_storage import rows
-        for _ in rows(temporary/'engine/method-structure.tsv'):
+        for _ in rows(temporary/'engine/method-structure.tsv', expected_physical={
+            'gzip': roles[GZIP_ROLE], 'descriptor': roles[DESCRIPTOR_ROLE],
+        }):
             pass
         publish(temporary,destination,'fixed_input_sha256',identity(fixed_inputs(inputs)))
     ref = (external_graph['reference'] if external_graph is not None else
@@ -65,4 +72,6 @@ def externalize(store, staging, inputs, *, external_graph=None):
         path = staging/name
         if path.exists():
             path.unlink()
+    if clone_diagnostics['outcome'] == 'failure':
+        clone_diagnostics['outcome'] = 'exact_reuse'
     return resolved

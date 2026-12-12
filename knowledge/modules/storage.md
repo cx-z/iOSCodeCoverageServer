@@ -138,6 +138,11 @@ and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
 
+A03b3 can clone the freshly matched gzip role from a sibling fixed object on
+macOS. The new fixed completion still binds an ordinary local gzip and its own
+descriptor, with all existing physical and logical read duties. See
+`docs/android_fixed_storage.md`.
+
 
 `android_formal_evidence.py` owns `android-formal-evidence-delta/1`, a strict
 whole-Build history overlay over exact current raw. Its logical digest covers the

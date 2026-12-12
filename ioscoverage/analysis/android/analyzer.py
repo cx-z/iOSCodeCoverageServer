@@ -218,13 +218,16 @@ class AndroidCycleAnalyzer:
                 exclusions = verified_lines(classification,json.loads(bundle['source-index.json']))
                 shutil.rmtree(originals)
                 write(staging / "inputs.json",inputs)
-                write(staging / "commands.json",runner.records)
-                for name in ('source-index.json','class-index.json','build-chain.json'):
-                    write(staging / name,json.loads(bundle[name]))
-                android_raw.write(staging / "line-evidence.json",inputs,dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
-                    instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
-                from .history import publish_snapshots
-                publish_snapshots(staging,bundle)
+                try:
+                    for name in ('source-index.json','class-index.json','build-chain.json'):
+                        write(staging / name,json.loads(bundle[name]))
+                    android_raw.write(staging / "line-evidence.json",inputs,dict(schema_version=1,coverage_engine="jacoco",lines=evidence,
+                        instrumentation_exclusions=chain["instrumentation_exclusions"],external_classes=[c["name"] for c in class_index if c["source_status"] != "bound"]))
+                    from .history import publish_snapshots
+                    publish_snapshots(staging,bundle)
+                except Exception:
+                    write(staging/'commands.json',runner.records)
+                    raise
             else:
                 # Only invocation-local duties are copied. Fixed roles resolve
                 # through the exact verified current raw, never a latest pointer.
@@ -264,15 +267,23 @@ class AndroidCycleAnalyzer:
             summary['completed_at'] = datetime.now(timezone.utc).isoformat()
             write(staging / "summary.json",summary)
             if independent:
-                if external_graph is None:
-                    compress(staging/'engine/method-structure.tsv')
-                # Freeze all facts before pruning only this private invocation.
-                # Publication below fsyncs the retained set before atomic rename.
-                sync_result(staging)
-                for name in sorted(CONSUMED_OUTPUTS):
-                    (staging/name).unlink()
-                from .fixed_storage import externalize
-                fixed = externalize(store,staging,inputs,external_graph=external_graph)
+                clone_diagnostics = {}
+                try:
+                    if external_graph is None:
+                        compress(staging/'engine/method-structure.tsv')
+                    # Freeze all facts before pruning only this private invocation.
+                    # Publication below fsyncs the retained set before atomic rename.
+                    sync_result(staging)
+                    for name in sorted(CONSUMED_OUTPUTS):
+                        (staging/name).unlink()
+                    from .fixed_storage import externalize
+                    fixed = externalize(store,staging,inputs,external_graph=external_graph,
+                                        clone_diagnostics=clone_diagnostics)
+                finally:
+                    # The worker's command evidence is retained even when publication fails.
+                    if clone_diagnostics and runner.records:
+                        runner.records[-1]['fixed_graph_clone'] = clone_diagnostics
+                    write(staging/'commands.json',runner.records)
                 outputs = {p.relative_to(staging).as_posix():None for p in staging.rglob('*') if p.is_file()}
                 validate_outputs(inputs,outputs)
                 validate_snapshots(json.loads(bundle['source-index.json']),fixed['outputs'])

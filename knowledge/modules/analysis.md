@@ -220,6 +220,14 @@ and install identities are mandatory. Full cold MR validation/selection and
 offline dependency protection retain their existing owners. See
 `docs/android_fixed_storage.md` for roles, durability, compatibility and rollback.
 
+A03b3 `fixed_graph_clone.py` acts after fresh generation and compression on a
+new fixed identity. A matching sibling completion supplies a filesystem donor
+hint. The private clone must match the fresh gzip before replacing it.
+Rejected donors are skipped, and the fresh gzip remains available as a fallback.
+The selected graph must still exhaust the codec against the freshly generated
+gzip and descriptor identities before publication. The worker records the clone
+outcome and rejected candidate count in the independent command evidence.
+
 
 New formal `android-formal-evidence-delta/1` replaces only expanded whole-Build
 formal persistence. `android_formal_evidence.write` compares the original

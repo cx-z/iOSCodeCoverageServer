@@ -207,3 +207,37 @@ Result-local [raw contributor tables](android_raw_storage.md) add an explicit ra
 The class-table raw policy `android-raw-classes/1` remains part of real non-Run input identity. Its changed inventoried sources can create a first new fixed epoch; the class table supplies no fixed-role ownership or reuse authority. No fixed duty, helper installation, lookup, durability or post-isolation reproof changes. See [raw storage](android_raw_storage.md).
 
 The `android-raw-occurrences/1` policy remains in the conservative non-Run fixed identity. Real analyzer/codec source changes require a fresh first source epoch; no fixed-role, helper/install, lookup, durability or post-isolation proof duty changes. See [raw storage](android_raw_storage.md).
+
+## A03b3 same-Build compressed graph blocks
+
+An exact fixed hit uses A03b2. For a new fixed identity the producer generates
+and compresses the full graph under the current Build, selection, toolchain and
+policies. On macOS, a sibling completion under the same Cycle/Build supplies a
+donor hint if its gzip SHA-256 and size match the freshly generated gzip.
+`fixed_graph_clone.py` requests a private copy-on-write inode with
+`fclonefileat`. The writer checks the private clone's physical size and
+SHA-256 before replacing the freshly generated gzip. A missing, unsafe, or
+different donor is skipped. If none qualifies or cloning is unsupported, the
+fresh gzip is selected. Before publication, the writer exhausts the selected
+graph against the fresh physical gzip and descriptor identities, logical size
+and SHA-256, and gzip EOF/CRC. Invalid fresh evidence and unexpected
+filesystem failures still abort publication.
+
+The independent worker records `fixed_graph_clone` in its JaCoCo
+`commands.json` record. It records the outcome and number of rejected matching
+candidates. A failed worker retains available command evidence in its failure
+staging. These are internal diagnostics.
+
+Each completion binds the fixed-role path, size and SHA-256. The filesystem
+supplies an independent inode per object. Readers and A07 verify the local
+role. Removing either owner leaves the other
+owner's bytes readable. The Python producer source revision participates in
+the existing toolchain identity. Pre-A03b3 readers accept these objects with
+the original format. Restore the previous server source to stop creating new
+clones and keep both sets of completions readable with the existing helper.
+
+The measured path requires same-filesystem APFS clone support and saves shared
+extents. Logical bytes and per-inode block counts include each complete local
+gzip. Each new fixed identity still incurs graph extraction, the temporary TSV
+and gzip, compression and necessary Java. Assess allocated space using volume
+measurements alongside logical bytes and staging-peak measurements.

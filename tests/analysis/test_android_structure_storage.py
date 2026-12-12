@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 import uuid
@@ -330,6 +331,7 @@ class AndroidStructureStorageTests(unittest.TestCase):
         snapshot = dict(cycle=dict(id=cycle,head_sha=manifest['git_sha'],project='fixture'), builds=[build],runs=[run])
         def helper(runner, label, arguments, **kwargs):
             """Emit a small valid graph and counter stream without compiling a fixture."""
+            runner.records.append(dict(label=label))
             engine = Path(arguments[7])
             engine.mkdir()
             if '--skip-method-structure' not in arguments:
@@ -389,6 +391,9 @@ class AndroidStructureStorageTests(unittest.TestCase):
             for name in ('lines','per_file','changed_line_coverage_percent','build_source_files'):
                 self.assertNotIn(name,independent.summary)
             self.assertEqual(json.loads((independent.output_directory/'inputs.json').read_bytes())['structure_storage'], storage.FORMAT)
+            commands = json.loads((independent.output_directory/'commands.json').read_bytes())
+            self.assertEqual(commands[0]['fixed_graph_clone'], dict(
+                outcome='no_candidate' if sys.platform == 'darwin' else 'unsupported', rejected_candidates=0))
             from ioscoverage.storage.android_fixed_contract import resolve as resolve_fixed
             independent_inputs = json.loads((independent.output_directory/'inputs.json').read_bytes())
             independent_outputs = json.loads((independent.output_directory/'complete.json').read_bytes())['outputs']
